@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BuzzStage — Player Buzzer</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/theme-app.css" />
+  <link rel="stylesheet" href="/css/play.css" />
+</head>
+<body>
+  <main class="play-shell">
+    <!-- JOIN SCREEN -->
+    <section id="join-screen" class="col" style="gap:14px;">
+      <div class="play-topbar">
+        <a href="/" class="brand" style="font-size:1.05rem;">
+          <div class="brand-mark" style="width:28px;height:28px;font-size:0.9rem;">B</div>
+          <div>Buzz<span class="accent">Stage</span></div>
+        </a>
+        <span class="badge">Player</span>
+      </div>
+
+      <div class="panel col" style="gap:14px;">
+        <div>
+          <h1 style="font-size:1.6rem;font-weight:800;">Join the Game</h1>
+          <p class="text-sm muted mt-1">Enter the room code from the host screen, then pick or create your team.</p>
+        </div>
+
+        <div class="field">
+          <label for="input-room">Room Code</label>
+          <input id="input-room" class="input mono" maxlength="4" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.22em;font-size:1.25rem;font-weight:700;text-align:center;" />
+        </div>
+
+        <div class="field">
+          <label for="input-name">Your Name</label>
+          <input id="input-name" class="input" maxlength="28" placeholder="First name or nickname" autocomplete="name" />
+        </div>
+
+        <div id="existing-teams-wrap" class="field hidden">
+          <label>Join an existing team</label>
+          <div id="existing-teams-grid" class="team-picker-grid"></div>
+        </div>
+
+        <div class="field">
+          <label for="input-new-team">Or create a new team</label>
+          <input id="input-new-team" class="input" maxlength="32" placeholder="Leave blank to join selected or play solo" />
+        </div>
+
+        <div id="new-team-style-wrap" class="field">
+          <label>Team marker</label>
+          <div id="swatch-row" class="swatch-row"></div>
+        </div>
+
+        <div id="join-error" class="badge badge-red hidden" style="padding:9px 12px;"></div>
+
+        <button id="btn-join" class="btn btn-gold btn-lg" style="width:100%;">Join Competition</button>
+      </div>
+    </section>
+
+    <!-- ACTIVE BUZZER SCREEN -->
+    <section id="buzzer-screen" class="col hidden" style="flex:1;gap:12px;">
+      <div class="play-topbar">
+        <div class="row" style="gap:8px;">
+          <span class="room-pill" id="live-room-code">----</span>
+          <span id="live-conn-dot" class="dot live"></span>
+        </div>
+        <button id="btn-open-team-modal" class="btn btn-sm btn-outline">Switch Team</button>
+      </div>
+
+      <div id="team-banner" class="team-banner">
+        <div class="col" style="gap:2px;min-width:0;">
+          <div class="row" style="gap:8px;">
+            <span id="banner-emoji" class="team-dot-badge" style="background:var(--cyan);">A</span>
+            <strong id="banner-team-name" style="font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Team</strong>
+          </div>
+          <div class="text-xs muted" id="banner-player-name">Playing as...</div>
+        </div>
+        <div class="col" style="align-items:flex-end;gap:2px;">
+          <div id="banner-score" class="team-banner-score">0</div>
+          <div class="text-xs muted mono">PTS</div>
+        </div>
+      </div>
+
+      <div id="round-status-strip" class="row-between" style="padding:8px 12px;border-radius:4px;background:var(--surface-inset);border:1px solid var(--border);font-size:0.82rem;">
+        <span id="strip-category" class="badge">Lobby</span>
+        <span id="strip-timer" class="mono muted">—</span>
+      </div>
+
+      <div id="phone-prompt-card" class="panel-solid hidden" style="font-family:var(--font-display);font-size:1rem;line-height:1.45;"></div>
+
+      <div id="phone-answer-card" class="stage-answer-reveal hidden" style="padding:12px 14px;">
+        <div class="stage-answer-label">Answer</div>
+        <div id="phone-answer-text" style="font-family:var(--font-display);font-size:1.2rem;font-weight:700;"></div>
+      </div>
+
+      <!-- PHYSICAL BUZZER -->
+      <div class="buzzer-stage">
+        <div id="buzzer-wrap" class="buzzer-wrap">
+          <div class="buzzer-ring"></div>
+          <button id="buzzer-btn" class="buzzer-btn waiting" type="button">
+            <span class="buzzer-icon" id="buzzer-icon">STANDBY</span>
+            <span class="buzzer-label" id="buzzer-label">WAIT</span>
+            <span class="buzzer-sub" id="buzzer-sub">Host will open buzzers</span>
+          </button>
+        </div>
+        <div id="buzzer-caption" class="text-sm muted" style="text-align:center;">Waiting for the next question.</div>
+      </div>
+
+      <div class="panel" style="padding:14px;">
+        <div class="panel-header" style="margin-bottom:8px;">
+          <div class="panel-title">Standings</div>
+          <span class="text-xs muted mono" id="standings-players">0 online</span>
+        </div>
+        <div id="mini-scoreboard" class="mini-scoreboard"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Switch Team Modal -->
+  <div id="team-modal" class="modal-backdrop hidden">
+    <div class="modal-card col" style="gap:14px;">
+      <div class="row-between">
+        <h3>Switch Team</h3>
+        <button id="btn-close-modal" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div id="modal-teams-grid" class="team-picker-grid"></div>
+      <div class="field">
+        <label for="modal-new-team">Or create a new team</label>
+        <input id="modal-new-team" class="input" maxlength="32" placeholder="New team name" />
+      </div>
+      <button id="btn-modal-create-team" class="btn btn-cyan">Create &amp; Join</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/play.js"></script>
+</body>
+</html>

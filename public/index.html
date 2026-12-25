@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuzzStage — Live Trivia &amp; Buzzer Studio</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/theme-app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">
+      <div class="brand-mark">B</div>
+      <div>Buzz<span class="accent">Stage</span></div>
+    </a>
+    <nav class="topbar-nav">
+      <a href="/studio" class="btn btn-sm btn-ghost">Question Studio</a>
+      <a href="/play" class="btn btn-sm btn-outline">Join a Game</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="hero-kicker">Local Wi-Fi · Teams &amp; Buzzers</div>
+        <h1>Host <em>real</em> trivia nights from your laptop.</h1>
+      </div>
+      <p class="hero-copy">
+        Run Quiz Bowl toss-ups, Jeopardy boards, film rounds, and music clip games. Anyone on a team can buzz in from their phone — no accounts or apps required.
+      </p>
+    </section>
+
+    <section class="role-grid">
+      <div class="role-card">
+        <div class="role-card-head">
+          <span class="role-num">01 / HOST</span>
+          <span class="badge badge-gold">Laptop</span>
+        </div>
+        <h2>Host Console</h2>
+        <p>Start a room, read questions, judge buzzers with power or neg scoring, control media playback, and keep score.</p>
+        <div class="field mt-1">
+          <label for="quick-pack-select">Starting pack</label>
+          <select id="quick-pack-select" class="select"></select>
+        </div>
+        <button id="btn-launch-host" class="btn btn-gold btn-lg mt-1">Start New Room</button>
+      </div>
+
+      <div class="role-card">
+        <div class="role-card-head">
+          <span class="role-num">02 / PLAY</span>
+          <span class="badge badge-cyan">Phone</span>
+        </div>
+        <h2>Player Buzzer</h2>
+        <p>Enter the four-letter room code (or scan the QR code on the stage screen) to pick a team and buzz in.</p>
+        <form id="join-form" class="col mt-1">
+          <input id="join-code" class="input mono" maxlength="4" placeholder="ROOM CODE" style="text-transform:uppercase;letter-spacing:0.18em;text-align:center;" />
+          <button type="submit" class="btn btn-cyan btn-lg">Join Room</button>
+        </form>
+      </div>
+
+      <div class="role-card">
+        <div class="role-card-head">
+          <span class="role-num">03 / STAGE</span>
+          <span class="badge">TV / Projector</span>
+        </div>
+        <h2>Stage Display</h2>
+        <p>Full-screen display for the room showing the join QR code, active clues, board grid, video/audio clips, and standings.</p>
+        <div id="active-rooms-box" class="col mt-1 text-sm muted">
+          No active rooms yet. Start one from the Host Console to connect a stage screen.
+        </div>
+      </div>
+
+      <div class="role-card">
+        <div class="role-card-head">
+          <span class="role-num">04 / EDIT</span>
+          <span class="badge">Library</span>
+        </div>
+        <h2>Question Studio</h2>
+        <p>Build custom packs in any category. Drop in MP3/WAV songs, MP4 film scenes, images, or YouTube links with start and end timestamps.</p>
+        <div class="row-wrap mt-1">
+          <span class="badge">Audio Clips</span>
+          <span class="badge">Video Clips</span>
+          <span class="badge">Quiz Bowl</span>
+          <span class="badge">Board Mode</span>
+        </div>
+        <a href="/studio" class="btn btn-violet btn-lg mt-1">Open Studio</a>
+      </div>
+    </section>
+
+    <section class="lan-strip" id="lan-panel">
+      <div class="col" style="gap:3px;">
+        <div class="panel-title">Same-Network Join URL</div>
+        <div id="lan-url" class="mono" style="font-size:1.05rem;font-weight:600;color:var(--gold-bright);">Detecting local network...</div>
+      </div>
+      <div class="row" style="gap:10px;">
+        <span class="text-sm muted">Players connect on your Wi-Fi</span>
+        <a href="/play" class="btn btn-outline btn-sm">Open Buzzer</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, escapeHtml, MODE_LABELS, toast } from '/js/common.js';
+
+    const packSelect = document.getElementById('quick-pack-select');
+    const launchBtn = document.getElementById('btn-launch-host');
+    const activeRoomsBox = document.getElementById('active-rooms-box');
+    const lanUrl = document.getElementById('lan-url');
+
+    async function init() {
+      try {
+        const [packs, net] = await Promise.all([api('/api/packs'), api('/api/network')]);
+        packSelect.innerHTML = packs
+          .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} (${MODE_LABELS[p.mode] || p.mode} · ${p.questions.length})</option>`)
+          .join('');
+        lanUrl.textContent = `${net.baseUrl}/play`;
+
+        if (net.activeRooms && net.activeRooms.length > 0) {
+          activeRoomsBox.innerHTML = net.activeRooms
+            .map((r) => `
+              <div class="row-between" style="padding:9px 11px;border-radius:4px;background:var(--surface-inset);border:1px solid var(--border);">
+                <div>
+                  <strong class="mono" style="color:var(--gold-bright);letter-spacing:0.12em;">${escapeHtml(r.code)}</strong>
+                  <div class="text-xs muted">${escapeHtml(r.packTitle)} · ${r.teams} teams</div>
+                </div>
+                <div class="row" style="gap:6px;">
+                  <a class="btn btn-sm btn-outline" href="/stage?room=${encodeURIComponent(r.code)}">Stage</a>
+                  <a class="btn btn-sm btn-gold" href="/host?room=${encodeURIComponent(r.code)}">Host</a>
+                </div>
+              </div>
+            `)
+            .join('');
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }
+
+    launchBtn.addEventListener('click', async () => {
+      launchBtn.disabled = true;
+      launchBtn.textContent = 'Creating Room...';
+      try {
+        const packId = packSelect.value;
+        const created = await api('/api/rooms', { method: 'POST', body: { packId } });
+        sessionStorage.setItem(`hostToken:${created.code}`, created.hostToken);
+        window.location.href = `/host?room=${encodeURIComponent(created.code)}`;
+      } catch (err) {
+        toast(err.message, 'error');
+        launchBtn.disabled = false;
+        launchBtn.textContent = 'Start New Room';
+      }
+    });
+
+    document.getElementById('join-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = document.getElementById('join-code').value.trim().toUpperCase();
+      window.location.href = code ? `/play?room=${encodeURIComponent(code)}` : '/play';
+    });
+
+    init();
+  </script>
+</body>
+</html>

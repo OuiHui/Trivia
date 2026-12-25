@@ -1,0 +1,657 @@
+[
+  {
+    "id": "pack_quizbowl_sampler",
+    "title": "Quiz Bowl Sampler",
+    "description": "Pyramidal toss-ups with (*) power marks, neg penalties, and 3-part bonuses across Literature, History, Science, Mythology, Fine Arts, and Philosophy.",
+    "mode": "quizbowl",
+    "category": "Quiz Bowl",
+    "accentColor": "#4a3f35",
+    "createdAt": "2026-12-25T05:37:46.695Z",
+    "updatedAt": "2026-12-25T05:37:46.695Z",
+    "settings": {
+      "powerPoints": 15,
+      "tossupPoints": 10,
+      "negPoints": -5,
+      "bonusPartPoints": 10,
+      "lockoutMode": "team",
+      "allowInterrupt": true,
+      "timerSeconds": 10
+    },
+    "questions": [
+      {
+        "id": "q_876ce98464",
+        "category": "Literature",
+        "type": "tossup",
+        "difficulty": "Varsity",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "In one scene of this novel, a character attends a party where a man claims to have seen a giant green owl-eyed gentleman examine real uncut books in a library. Its narrator moves to West Egg to learn the bond business (*) next door to a mysterious millionaire who throws lavish weekend parties and gazes at a green light at the end of Daisy Buchanan’s dock. For 10 points, name this F. Scott Fitzgerald novel.",
+        "answer": "The Great Gatsby",
+        "acceptNotes": "Accept \"Gatsby\".",
+        "clueSegments": [
+          "In one scene of this novel, a character attends a party where an owl-eyed gentleman marvels at real uncut books in a library.",
+          "Its narrator, Nick Carraway, moves to West Egg to learn the bond business.",
+          "(*) Next door lives a mysterious millionaire who throws lavish parties and gazes at a green light across the bay.",
+          "For 10 points, name this F. Scott Fitzgerald novel featuring Daisy Buchanan and Jay Gatsby."
+        ],
+        "bonus": {
+          "leadin": "Name these other modernist novels for 10 points each:",
+          "parts": [
+            {
+              "prompt": "William Faulkner’s novel told through four sections, opening with Benjy Compson on April 7, 1928.",
+              "answer": "The Sound and the Fury",
+              "points": 10
+            },
+            {
+              "prompt": "Virginia Woolf’s novel following Clarissa over a single June day in London as she prepares to host a party.",
+              "answer": "Mrs Dalloway",
+              "points": 10
+            },
+            {
+              "prompt": "James Joyce’s epic novel set on June 16, 1904, tracking Leopold Bloom through Dublin.",
+              "answer": "Ulysses",
+              "points": 10
+            }
+          ]
+        },
+        "media": null
+      },
+      {
+        "id": "q_fc3886ba8f",
+        "category": "Science",
+        "type": "tossup",
+        "difficulty": "Varsity",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "This element’s name derives from the Greek for “green” due to the pale yellow-green color of its diatomic gas. Fritz Haber famously weaponized it at the Second Battle of Ypres, and it forms the second-most abundant ion in seawater (*) after being paired with sodium in table salt. For 10 points, name this halogen with atomic number 17 and symbol Cl.",
+        "answer": "Chlorine",
+        "acceptNotes": "Accept \"Cl\".",
+        "clueSegments": [
+          "This element’s name derives from the Greek word for \"green,\" describing the color of its diatomic gas.",
+          "It is commonly used to disinfect swimming pools and drinking water.",
+          "(*) It bonds with sodium to form common table salt.",
+          "For 10 points, name this halogen with atomic number 17 and chemical symbol Cl."
+        ],
+        "bonus": {
+          "leadin": "Answer these questions about the halogens for 10 points each:",
+          "parts": [
+            {
+              "prompt": "Which halogen is the most electronegative element on the periodic table?",
+              "answer": "Fluorine",
+              "points": 10
+            },
+            {
+              "prompt": "Which halogen is a dark reddish-brown liquid at room temperature?",
+              "answer": "Bromine",
+              "points": 10
+            },
+            {
+              "prompt": "Which solid halogen sublimates into a distinctive violet vapor and is essential for thyroid hormone synthesis?",
+              "answer": "Iodine",
+              "points": 10
+            }
+          ]
+        },
+        "media": null
+      },
+      {
+        "id": "q_89f30c9680",
+        "category": "History",
+        "type": "tossup",
+        "difficulty": "Open",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "This city’s capture in 1204 during the Fourth Crusade led to the creation of the short-lived Latin Empire. Earlier, Emperor Justinian rebuilt its monumental cathedral after the Nika riots (*) and protected its harbor using a massive iron chain across the Golden Horn. For 10 points, name this capital of the Byzantine Empire conquered by Mehmed II in 1453.",
+        "answer": "Constantinople",
+        "acceptNotes": "Prompt on \"Istanbul\" or \"Byzantium\".",
+        "clueSegments": [
+          "This city’s sack in 1204 during the Fourth Crusade created the short-lived Latin Empire.",
+          "Emperor Justinian rebuilt its grand cathedral, the Hagia Sophia, after the Nika riots.",
+          "(*) A massive iron chain across the Golden Horn guarded its harbor from naval attack.",
+          "For 10 points, name this Byzantine capital captured by Ottoman Sultan Mehmed II in 1453."
+        ],
+        "bonus": {
+          "leadin": "Name these empires from their capital cities for 10 points each:",
+          "parts": [
+            {
+              "prompt": "Tenochtitlan",
+              "answer": "Aztec Empire (or Mexica / Triple Alliance)",
+              "points": 10
+            },
+            {
+              "prompt": "Cusco",
+              "answer": "Inca Empire",
+              "points": 10
+            },
+            {
+              "prompt": "Persepolis (ceremonial capital)",
+              "answer": "Achaemenid Empire (First Persian Empire)",
+              "points": 10
+            }
+          ]
+        },
+        "media": null
+      },
+      {
+        "id": "q_8ee504d84f",
+        "category": "Mythology",
+        "type": "tossup",
+        "difficulty": "Varsity",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "According to Hesiod, this deity emerged fully grown from the sea foam off Cyprus after the castration of Uranus. She was married off to the smith god Hephaestus (*) yet conducted a famous affair with Ares, and Paris awarded her a golden apple inscribed “for the fairest.” For 10 points, name this Greek goddess of love and beauty.",
+        "answer": "Aphrodite",
+        "acceptNotes": "Do not accept Venus (prompt for Greek name if strict).",
+        "clueSegments": [
+          "According to Hesiod, this deity emerged from sea foam near Cyprus.",
+          "She was wed to the craftsman god Hephaestus, though she favored Ares.",
+          "(*) Paris awarded her the Golden Apple of Discord inscribed \"for the fairest,\" sparking the Trojan War.",
+          "For 10 points, name this Greek goddess of love and beauty."
+        ],
+        "bonus": null,
+        "media": null
+      },
+      {
+        "id": "q_46fd87ceec",
+        "category": "Fine Arts",
+        "type": "tossup",
+        "difficulty": "Open",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "Painted during the artist’s stay in the asylum at Saint-Rémy-de-Provence, this canvas depicts swirling cobalt-and-indigo clouds punctuated by eleven glowing stars and a crescent moon. A dark, flame-like (*) cypress tree rises in the foreground next to a quiet village steeple. For 10 points, name this 1889 masterpiece by Vincent van Gogh.",
+        "answer": "The Starry Night",
+        "acceptNotes": "Do not accept \"Starry Night Over the Rhône\".",
+        "clueSegments": [
+          "Painted during the artist’s stay in Saint-Rémy-de-Provence, this work hangs at MoMA in New York.",
+          "It features dramatic swirling blues and yellows across a night sky.",
+          "(*) A dark, flame-like cypress tree anchors the left foreground above a village steeple.",
+          "For 10 points, name this 1889 Vincent van Gogh painting."
+        ],
+        "bonus": null,
+        "media": null
+      },
+      {
+        "id": "q_78d214ceae",
+        "category": "Philosophy",
+        "type": "tossup",
+        "difficulty": "Varsity",
+        "points": 10,
+        "powerPoints": 15,
+        "negPoints": -5,
+        "prompt": "In his Meditations on First Philosophy, this thinker imagines an “evil demon” capable of deceiving him about all sensory experience and mathematical truths. He escapes radical skepticism (*) with his famous declaration “I think, therefore I am.” For 10 points, name this French rationalist and pioneer of analytic geometry.",
+        "answer": "René Descartes",
+        "acceptNotes": "Accept \"Descartes\".",
+        "clueSegments": [
+          "In Meditations on First Philosophy, this thinker imagines an \"evil demon\" deceiving all of his senses.",
+          "He is also credited with inventing the Cartesian coordinate system.",
+          "(*) He concludes his radical doubt with \"Cogito, ergo sum\" — \"I think, therefore I am.\"",
+          "For 10 points, name this French philosopher."
+        ],
+        "bonus": null,
+        "media": null
+      }
+    ]
+  },
+  {
+    "id": "pack_music_clips",
+    "title": "Music & Audio Clips",
+    "description": "Ready-to-play audio clip round with built-in sample melodies! Swap or upload your own MP3, WAV, M4A, or YouTube clips in the Studio anytime.",
+    "mode": "classic",
+    "category": "Music",
+    "accentColor": "#a97410",
+    "createdAt": "2026-12-25T05:37:46.695Z",
+    "updatedAt": "2026-12-25T05:37:46.695Z",
+    "settings": {
+      "tossupPoints": 100,
+      "negPoints": 0,
+      "lockoutMode": "team",
+      "timerSeconds": 15
+    },
+    "questions": [
+      {
+        "id": "q_4d9ac27da2",
+        "category": "Music",
+        "type": "audio",
+        "difficulty": "Easy",
+        "points": 100,
+        "prompt": "Listen to this iconic four-note “fate knocking at the door” opening motif. Name the composer AND the symphony.",
+        "answer": "Ludwig van Beethoven — Symphony No. 5 in C minor",
+        "acceptNotes": "Accept \"Beethoven’s 5th\".",
+        "media": {
+          "kind": "audio",
+          "source": "upload",
+          "url": "/uploads/sample-beethoven-5.wav",
+          "label": "Built-in Audio Clip · Opening Motif",
+          "startTime": 0,
+          "endTime": 9,
+          "autoplay": false,
+          "hideVideoInitially": false
+        }
+      },
+      {
+        "id": "q_fcae9599ed",
+        "category": "Music",
+        "type": "audio",
+        "difficulty": "Easy",
+        "points": 100,
+        "prompt": "Name this triumphant final-movement melody — later adopted as the Anthem of Europe.",
+        "answer": "Ode to Joy (Beethoven’s Symphony No. 9)",
+        "acceptNotes": "Accept \"Ode to Joy\" or \"Beethoven’s 9th\".",
+        "media": {
+          "kind": "audio",
+          "source": "upload",
+          "url": "/uploads/sample-ode-to-joy.wav",
+          "label": "Built-in Audio Clip · Theme",
+          "startTime": 0,
+          "endTime": 10,
+          "autoplay": false,
+          "hideVideoInitially": false
+        }
+      },
+      {
+        "id": "q_d534747f65",
+        "category": "Music",
+        "type": "audio",
+        "difficulty": "Easy",
+        "points": 100,
+        "prompt": "Name this famous solo piano bagatelle in A minor, published 40 years after its composer’s death.",
+        "answer": "Für Elise (Beethoven)",
+        "acceptNotes": "Accept \"Fur Elise\" / \"Bagatelle No. 25\".",
+        "media": {
+          "kind": "audio",
+          "source": "upload",
+          "url": "/uploads/sample-fur-elise.wav",
+          "label": "Built-in Audio Clip · Piano Motif",
+          "startTime": 0,
+          "endTime": 9,
+          "autoplay": false,
+          "hideVideoInitially": false
+        }
+      },
+      {
+        "id": "q_c59d002297",
+        "category": "Music",
+        "type": "audio",
+        "difficulty": "Medium",
+        "points": 150,
+        "prompt": "This classic melody uses the exact same tune as the English Alphabet Song and “Baa, Baa, Black Sheep.” Name the 18th-century composer who famously wrote 12 piano variations on it.",
+        "answer": "Wolfgang Amadeus Mozart",
+        "acceptNotes": "Tune: \"Twinkle, Twinkle, Little Star\" / \"Ah! vous dirai-je, maman\".",
+        "media": {
+          "kind": "audio",
+          "source": "upload",
+          "url": "/uploads/sample-twinkle.wav",
+          "label": "Built-in Audio Clip · Melody",
+          "startTime": 0,
+          "endTime": 8,
+          "autoplay": false,
+          "hideVideoInitially": false
+        }
+      },
+      {
+        "id": "q_991ff60fcb",
+        "category": "Music",
+        "type": "classic",
+        "difficulty": "Medium",
+        "points": 150,
+        "prompt": "Which Beatles album famously depicts the four band members walking across a zebra crosswalk in London on its cover?",
+        "answer": "Abbey Road (1969)",
+        "acceptNotes": "Tip: You can attach an album clip or song intro in Studio!",
+        "media": null
+      },
+      {
+        "id": "q_ec3bc1b727",
+        "category": "Music",
+        "type": "classic",
+        "difficulty": "Hard",
+        "points": 200,
+        "prompt": "Who is the only artist to win Album of the Year at the Grammys four times as a lead performer (as of 2025)?",
+        "answer": "Taylor Swift",
+        "acceptNotes": "Fearless, 1989, Folklore, Midnights.",
+        "media": null
+      }
+    ]
+  },
+  {
+    "id": "pack_film_night",
+    "title": "Film & Cinema Night",
+    "description": "A movie-lover’s competition covering directors, Oscars, iconic lines, cinematography, and film scores. Easy to attach MP4 scenes or YouTube clips in Studio!",
+    "mode": "classic",
+    "category": "Film",
+    "accentColor": "#d13820",
+    "createdAt": "2026-12-25T05:37:46.695Z",
+    "updatedAt": "2026-12-25T05:37:46.695Z",
+    "settings": {
+      "tossupPoints": 100,
+      "negPoints": 0,
+      "lockoutMode": "team",
+      "timerSeconds": 15
+    },
+    "questions": [
+      {
+        "id": "q_fb96dcdf16",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Easy",
+        "points": 100,
+        "prompt": "What was the first non-English-language film to win the Academy Award for Best Picture?",
+        "answer": "Parasite (2019), directed by Bong Joon-ho",
+        "acceptNotes": "Accept \"Parasite\".",
+        "media": null
+      },
+      {
+        "id": "q_a61fbc385e",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Easy",
+        "points": 100,
+        "prompt": "Which composer scored Star Wars, Jaws, Jurassic Park, Indiana Jones, and Schindler’s List?",
+        "answer": "John Williams",
+        "acceptNotes": "Hold a record 54 Oscar nominations.",
+        "media": null
+      },
+      {
+        "id": "q_dbcc51be26",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Medium",
+        "points": 150,
+        "prompt": "In Christopher Nolan’s Inception (2010), what spinning object does Dom Cobb use as his totem?",
+        "answer": "A spinning top (Mal’s pewter top)",
+        "acceptNotes": "Accept \"spinning top\" or \"top\".",
+        "media": null
+      },
+      {
+        "id": "q_5fe0beef4f",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Medium",
+        "points": 150,
+        "prompt": "Which 1994 film popularized non-linear storytelling with hitmen Vincent Vega and Jules Winnfield arguing about a “Royale with Cheese”?",
+        "answer": "Pulp Fiction",
+        "acceptNotes": "Directed by Quentin Tarantino.",
+        "media": null
+      },
+      {
+        "id": "q_baa8445a66",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Medium",
+        "points": 150,
+        "prompt": "Studio Ghibli’s Spirited Away (2001) follows a young girl named Chihiro trapped in a spirit bathhouse. Who directed it?",
+        "answer": "Hayao Miyazaki",
+        "acceptNotes": "",
+        "media": null
+      },
+      {
+        "id": "q_f7b72434fb",
+        "category": "Film",
+        "type": "classic",
+        "difficulty": "Hard",
+        "points": 200,
+        "prompt": "What is the name of the fictional desert planet that is the sole source of the spice melange in Denis Villeneuve’s Dune films?",
+        "answer": "Arrakis",
+        "acceptNotes": "Also accept \"Dune\".",
+        "media": null
+      }
+    ]
+  },
+  {
+    "id": "pack_jeopardy_board",
+    "title": "Grand Mixed Board",
+    "description": "Jeopardy-style 5×5 board featuring Film, Music, Science, History & Geography, and Quiz Bowl Potpourri with two hidden Daily Doubles!",
+    "mode": "jeopardy",
+    "category": "Mixed Board",
+    "accentColor": "#1f4d8c",
+    "createdAt": "2026-12-25T05:37:46.695Z",
+    "updatedAt": "2026-12-25T05:37:46.695Z",
+    "settings": {
+      "lockoutMode": "team",
+      "negPoints": -1,
+      "useClueValuePenalty": true,
+      "timerSeconds": 12
+    },
+    "questions": [
+      {
+        "id": "q_a9d9489f3d",
+        "category": "Film",
+        "type": "board",
+        "points": 200,
+        "prompt": "This 1999 sci-fi classic asked Neo to choose between a red pill and a blue pill.",
+        "answer": "The Matrix",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_faaee7aabb",
+        "category": "Film",
+        "type": "board",
+        "points": 400,
+        "prompt": "This director known for symmetrical framing created The Grand Budapest Hotel and Moonrise Kingdom.",
+        "answer": "Wes Anderson",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_720cd401f6",
+        "category": "Film",
+        "type": "board",
+        "points": 600,
+        "dailyDouble": true,
+        "prompt": "This 1960 Alfred Hitchcock thriller shot its infamous shower scene using chocolate syrup for blood.",
+        "answer": "Psycho",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_6df3743fe7",
+        "category": "Film",
+        "type": "board",
+        "points": 800,
+        "prompt": "The eerie sound of the velociraptors in Jurassic Park was largely created by combining dolphin screams, geese hisses, and mating what?",
+        "answer": "Tortoises",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_46707f6de7",
+        "category": "Film",
+        "type": "board",
+        "points": 1000,
+        "prompt": "This 1941 Orson Welles film opens with the single dying word “Rosebud.”",
+        "answer": "Citizen Kane",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_b0cef4cd18",
+        "category": "Music",
+        "type": "board",
+        "points": 200,
+        "prompt": "This British rock band’s nearly six-minute operatic hit features the lyric “Scaramouche, will you do the Fandango?”",
+        "answer": "Queen (Bohemian Rhapsody)",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_6420e46b10",
+        "category": "Music",
+        "type": "board",
+        "points": 400,
+        "prompt": "In standard music theory, how many semitones make up one full octave?",
+        "answer": "12",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_c27c28c5f1",
+        "category": "Music",
+        "type": "board",
+        "points": 600,
+        "prompt": "This jazz trumpeter recorded Kind of Blue (1959), the best-selling jazz album in history.",
+        "answer": "Miles Davis",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_0cc34494c4",
+        "category": "Music",
+        "type": "board",
+        "points": 800,
+        "prompt": "This classical composer was almost completely deaf when he conducted the premiere of his Ninth Symphony.",
+        "answer": "Ludwig van Beethoven",
+        "acceptNotes": "",
+        "media": {
+          "kind": "audio",
+          "source": "upload",
+          "url": "/uploads/sample-ode-to-joy.wav",
+          "label": "Audio Clue",
+          "startTime": 0,
+          "endTime": 7
+        }
+      },
+      {
+        "id": "q_cf2634d1e0",
+        "category": "Music",
+        "type": "board",
+        "points": 1000,
+        "prompt": "This electronic duo from Versailles wore robot helmets and won Album of the Year for Random Access Memories.",
+        "answer": "Daft Punk",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_81bfab94c4",
+        "category": "Science",
+        "type": "board",
+        "points": 200,
+        "prompt": "This planet is nicknamed the Morning Star and has a hotter surface temperature than Mercury.",
+        "answer": "Venus",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_005cf583c5",
+        "category": "Science",
+        "type": "board",
+        "points": 400,
+        "prompt": "What organelle is famously referred to as the powerhouse of the eukaryotic cell?",
+        "answer": "Mitochondria",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_e9db33ed06",
+        "category": "Science",
+        "type": "board",
+        "points": 600,
+        "prompt": "Which chemical element has the symbol W, derived from its German name “Wolfram”?",
+        "answer": "Tungsten",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_43a7fa8a15",
+        "category": "Science",
+        "type": "board",
+        "points": 800,
+        "prompt": "In physics, this constant relates a photon’s energy to its frequency via E = hf.",
+        "answer": "Planck’s constant (h)",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_e7abb0a241",
+        "category": "Science",
+        "type": "board",
+        "points": 1000,
+        "prompt": "This 1964 discovery by Arno Penzias and Robert Wilson provided glowing proof of the Big Bang.",
+        "answer": "Cosmic Microwave Background (CMB)",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_f2fa34b3f0",
+        "category": "History & Geo",
+        "type": "board",
+        "points": 200,
+        "prompt": "Which river flows through the heart of Cairo on its way to the Mediterranean Sea?",
+        "answer": "The Nile",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_f9dd87cb6b",
+        "category": "History & Geo",
+        "type": "board",
+        "points": 400,
+        "prompt": "Which 1215 English charter limited King John’s royal power and inspired later constitutions?",
+        "answer": "Magna Carta",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_ec4f4c7e07",
+        "category": "History & Geo",
+        "type": "board",
+        "points": 600,
+        "prompt": "What is the only country in the world that borders both the Atlantic and Indian Oceans? (Wait — think South Africa!)",
+        "answer": "South Africa",
+        "acceptNotes": "Prompt note: South Africa meets both at Cape Agulhas."
+      },
+      {
+        "id": "q_5a42ce6625",
+        "category": "History & Geo",
+        "type": "board",
+        "points": 800,
+        "dailyDouble": true,
+        "prompt": "This narrow waterway connecting the Mediterranean Sea to the Red Sea opened in 1869.",
+        "answer": "The Suez Canal",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_a4c1a8569d",
+        "category": "History & Geo",
+        "type": "board",
+        "points": 1000,
+        "prompt": "Which ancient library in Egypt was one of the largest and most significant centers of learning in antiquity?",
+        "answer": "The Library of Alexandria",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_24fc745809",
+        "category": "Lit & Myth",
+        "type": "board",
+        "points": 200,
+        "prompt": "“Call me Ishmael” is the famous opening line of this Herman Melville novel.",
+        "answer": "Moby-Dick",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_88145b200c",
+        "category": "Lit & Myth",
+        "type": "board",
+        "points": 400,
+        "prompt": "In Norse mythology, what is the name of Thor’s enchanted hammer?",
+        "answer": "Mjölnir",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_b5820e4a7f",
+        "category": "Lit & Myth",
+        "type": "board",
+        "points": 600,
+        "prompt": "This dystopian George Orwell novel features Big Brother, Room 101, and “Newspeak.”",
+        "answer": "1984 (Nineteen Eighty-Four)",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_07febc5115",
+        "category": "Lit & Myth",
+        "type": "board",
+        "points": 800,
+        "prompt": "Who wrote the epic poem The Odyssey, detailing Odysseus’s ten-year voyage home to Ithaca?",
+        "answer": "Homer",
+        "acceptNotes": ""
+      },
+      {
+        "id": "q_0567bd018f",
+        "category": "Lit & Myth",
+        "type": "board",
+        "points": 1000,
+        "prompt": "In Dante’s Inferno, which Roman poet serves as Dante’s guide through Hell and Purgatory?",
+        "answer": "Virgil",
+        "acceptNotes": ""
+      }
+    ]
+  }
+]

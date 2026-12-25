@@ -1,0 +1,443 @@
+import { api, escapeHtml, getQueryParam, TEAM_PALETTE, teamMarkerHtml, toast } from './common.js';
+import { sfx } from './sfx.js';
+
+const socket = io();
+
+const STORAGE_KEY = 'buzzstage_player_session';
+let saved = {};
+try {
+  saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+} catch (_) {
+  saved = {};
+}
+
+let state = null;
+let myPlayerId = saved.playerId || null;
+let currentRoomCode = (getQueryParam('room') || saved.roomCode || '').toUpperCase().trim();
+let selectedTeamId = null;
+let selectedPalette = TEAM_PALETTE[0];
+let timerInterval = null;
+let lastBuzzStateKey = '';
+
+// DOM refs
+const joinScreen = document.getElementById('join-screen');
+const buzzerScreen = document.getElementById('buzzer-screen');
+const inputRoom = document.getElementById('input-room');
+const inputName = document.getElementById('input-name');
+const inputNewTeam = document.getElementById('input-new-team');
+const existingTeamsWrap = document.getElementById('existing-teams-wrap');
+const existingTeamsGrid = document.getElementById('existing-teams-grid');
+const swatchRow = document.getElementById('swatch-row');
+const joinError = document.getElementById('join-error');
+const btnJoin = document.getElementById('btn-join');
+
+const buzzerWrap = document.getElementById('buzzer-wrap');
+const buzzerBtn = document.getElementById('buzzer-btn');
+const buzzerIcon = document.getElementById('buzzer-icon');
+const buzzerLabel = document.getElementById('buzzer-label');
+const buzzerSub = document.getElementById('buzzer-sub');
+const buzzerCaption = document.getElementById('buzzer-caption');
+
+const teamModal = document.getElementById('team-modal');
+
+// Init form values
+if (currentRoomCode) inputRoom.value = currentRoomCode;
+if (saved.name) inputName.value = saved.name;
+
+// Render palette swatches
+function renderSwatches() {
+  swatchRow.innerHTML = TEAM_PALETTE.map(
+    (p, idx) => `
+      <button type="button" class="swatch-btn ${p.color === selectedPalette.color ? 'selected' : ''}" data-idx="${idx}" style="background:${p.color};">
+        ${p.emoji}
+      </button>
+    `
+  ).join('');
+  swatchRow.querySelectorAll('.swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedPalette = TEAM_PALETTE[Number(btn.dataset.idx)];
+      renderSwatches();
+    });
+  });
+}
+renderSwatches();
+
+// Fetch teams for room code preview on join screen
+let previewTimer = null;
+async function previewRoomTeams(code) {
+  const clean = (code || '').toUpperCase().trim();
+  if (clean.length !== 4) {
+    existingTeamsWrap.classList.add('hidden');
+    return;
+  }
+  try {
+    const info = await api(`/api/rooms/${encodeURIComponent(clean)}`);
+    if (info.teams && info.teams.length > 0) {
+      existingTeamsWrap.classList.remove('hidden');
+      existingTeamsGrid.innerHTML = info.teams
+        .map(
+          (t) => `
+            <button type="button" class="team-chip ${selectedTeamId === t.id ? 'selected' : ''}" data-team="${escapeHtml(t.id)}" style="--chip-color:${escapeHtml(t.color)};">
+              ${teamMarkerHtml(t, 26)}
+              <span style="min-width:0;overflow:hidden;">
+                <strong style="display:block;font-size:0.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</strong>
+                <span class="text-xs muted">${t.members.length} player${t.members.length === 1 ? '' : 's'}</span>
+              </span>
+            </button>
+          `
+        )
+        .join('');
+      existingTeamsGrid.querySelectorAll('.team-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          selectedTeamId = selectedTeamId === chip.dataset.team ? null : chip.dataset.team;
+          if (selectedTeamId) inputNewTeam.value = '';
+          previewRoomTeams(clean);
+        });
+      });
+    } else {
+      existingTeamsWrap.classList.add('hidden');
+    }
+  } catch (_) {
+    existingTeamsWrap.classList.add('hidden');
+  }
+}
+
+inputRoom.addEventListener('input', () => {
+  const code = inputRoom.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  inputRoom.value = code;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => previewRoomTeams(code), 200);
+});
+
+inputNewTeam.addEventListener('input', () => {
+  if (inputNewTeam.value.trim()) {
+    selectedTeamId = null;
+    existingTeamsGrid.querySelectorAll('.team-chip').forEach((c) => c.classList.remove('selected'));
+  }
+});
+
+if (currentRoomCode.length === 4) {
+  previewRoomTeams(currentRoomCode);
+}
+
+function showJoinError(msg) {
+  joinError.textContent = msg;
+  joinError.classList.remove('hidden');
+}
+
+function clearJoinError() {
+  joinError.classList.add('hidden');
+}
+
+function joinRoom({ auto = false } = {}) {
+  const roomCode = inputRoom.value.trim().toUpperCase();
+  const name = inputName.value.trim();
+  const newTeamName = inputNewTeam.value.trim();
+
+  if (roomCode.length !== 4) {
+    if (!auto) showJoinError('Enter a 4-letter room code.');
+    return;
+  }
+  if (!name) {
+    if (!auto) showJoinError('Please enter your name.');
+    return;
+  }
+
+  clearJoinError();
+  btnJoin.disabled = true;
+  btnJoin.textContent = 'Joining…';
+
+  socket.emit(
+    'player:join',
+    {
+      roomCode,
+      playerId: saved.roomCode === roomCode ? myPlayerId : null,
+      name,
+      teamId: selectedTeamId,
+      newTeamName,
+      teamColor: selectedPalette.color,
+      teamEmoji: selectedPalette.emoji,
+    },
+    (res) => {
+      btnJoin.disabled = false;
+      btnJoin.textContent = 'Join Competition';
+      if (!res?.ok) {
+        if (!auto) showJoinError(res?.error || 'Could not join room.');
+        return;
+      }
+      myPlayerId = res.playerId;
+      currentRoomCode = roomCode;
+      saved = { playerId: myPlayerId, roomCode, name };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      state = res.state;
+      sfx.unlock();
+      joinScreen.classList.add('hidden');
+      buzzerScreen.classList.remove('hidden');
+      render();
+    }
+  );
+}
+
+btnJoin.addEventListener('click', () => joinRoom());
+inputName.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+inputNewTeam.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+
+// Auto-reconnect if URL matches saved session
+socket.on('connect', () => {
+  document.getElementById('live-conn-dot')?.classList.add('live');
+  if (myPlayerId && saved.roomCode && (!getQueryParam('room') || getQueryParam('room').toUpperCase() === saved.roomCode)) {
+    inputRoom.value = saved.roomCode;
+    inputName.value = saved.name || '';
+    joinRoom({ auto: true });
+  }
+});
+
+socket.on('disconnect', () => {
+  document.getElementById('live-conn-dot')?.classList.remove('live');
+});
+
+socket.on('state', (nextState) => {
+  state = nextState;
+  render();
+});
+
+// Buzz button click + spacebar support
+function fireBuzz() {
+  if (!state || !myPlayerId) return;
+  sfx.unlock();
+  socket.emit('player:buzz', {}, (res) => {
+    if (res?.ok) {
+      if (navigator.vibrate) navigator.vibrate([45, 30, 80]);
+      sfx.play('buzz');
+    } else if (res?.reason === 'team_locked_out' || res?.reason === 'player_locked_out') {
+      toast('Locked out for this question!', 'error', 1500);
+    }
+  });
+}
+
+buzzerBtn.addEventListener('pointerdown', (e) => {
+  if (buzzerBtn.classList.contains('armed')) {
+    e.preventDefault();
+    fireBuzz();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && !buzzerScreen.classList.contains('hidden')) {
+    if (buzzerBtn.classList.contains('armed')) {
+      e.preventDefault();
+      fireBuzz();
+    }
+  }
+});
+
+// Switch Team Modal
+document.getElementById('btn-open-team-modal').addEventListener('click', () => {
+  if (!state) return;
+  renderModalTeams();
+  teamModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-modal').addEventListener('click', () => teamModal.classList.add('hidden'));
+
+function renderModalTeams() {
+  const grid = document.getElementById('modal-teams-grid');
+  grid.innerHTML = (state.teams || [])
+    .map(
+      (t) => `
+        <button type="button" class="team-chip" data-team="${escapeHtml(t.id)}" style="--chip-color:${escapeHtml(t.color)};">
+          ${teamMarkerHtml(t, 24)}
+          <strong style="font-size:0.86rem;">${escapeHtml(t.name)}</strong>
+        </button>
+      `
+    )
+    .join('');
+  grid.querySelectorAll('.team-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      socket.emit('player:switchTeam', { teamId: chip.dataset.team }, (res) => {
+        if (res?.ok) {
+          toast('Switched team!', 'success');
+          teamModal.classList.add('hidden');
+        }
+      });
+    });
+  });
+}
+
+document.getElementById('btn-modal-create-team').addEventListener('click', () => {
+  const name = document.getElementById('modal-new-team').value.trim();
+  if (!name) return toast('Enter a team name', 'error');
+  const pick = TEAM_PALETTE[(state?.teams?.length || 0) % TEAM_PALETTE.length];
+  socket.emit('player:switchTeam', { newTeamName: name, teamColor: pick.color, teamEmoji: pick.emoji }, (res) => {
+    if (res?.ok) {
+      document.getElementById('modal-new-team').value = '';
+      toast(`Joined ${name}!`, 'success');
+      teamModal.classList.add('hidden');
+    }
+  });
+});
+
+function findMyTeam() {
+  if (!state || !myPlayerId) return { team: null, player: null };
+  for (const t of state.teams || []) {
+    const me = (t.members || []).find((m) => m.id === myPlayerId);
+    if (me) return { team: t, player: me };
+  }
+  return { team: null, player: null };
+}
+
+function updateTimerText() {
+  const el = document.getElementById('strip-timer');
+  if (!state?.timer) {
+    el.textContent = '—';
+    return;
+  }
+  const rem = state.timer.running && state.timer.endsAt
+    ? Math.max(0, (state.timer.endsAt - Date.now()) / 1000)
+    : state.timer.remaining;
+  if (state.phase === 'question' || state.phase === 'bonus') {
+    el.textContent = `${Math.ceil(rem)}s`;
+    el.style.color = state.timer.running && rem <= 4 ? 'var(--red)' : 'var(--cyan)';
+  } else {
+    el.textContent = state.phase.toUpperCase();
+    el.style.color = 'var(--text-2)';
+  }
+}
+
+function render() {
+  if (!state) return;
+  document.getElementById('live-room-code').textContent = state.code;
+  const { team, player } = findMyTeam();
+
+  if (team) {
+    document.getElementById('team-banner').style.setProperty('--team-color', team.color);
+    const badgeEl = document.getElementById('banner-emoji');
+    badgeEl.textContent = team.emoji;
+    badgeEl.style.background = team.color;
+    document.getElementById('banner-team-name').textContent = team.name;
+    document.getElementById('banner-score').textContent = team.score;
+  } else {
+    document.getElementById('banner-team-name').textContent = 'No Team';
+    document.getElementById('banner-score').textContent = '0';
+  }
+  document.getElementById('banner-player-name').textContent = `Playing as ${player?.name || saved.name || 'Guest'}`;
+
+  const q = state.currentQuestion;
+  const stripCat = document.getElementById('strip-category');
+  if (state.phase === 'lobby') {
+    stripCat.textContent = `Lobby · ${state.packMeta?.title || 'Ready'}`;
+  } else if (state.phase === 'board') {
+    stripCat.textContent = 'Pick a Board Clue';
+  } else if (state.phase === 'podium') {
+    stripCat.textContent = 'Final Standings!';
+  } else if (state.phase === 'bonus') {
+    stripCat.textContent = `Bonus · ${state.bonus?.teamName || ''}`;
+  } else if (q) {
+    stripCat.textContent = `${q.category} · ${q.points} pts`;
+  }
+
+  // Optional prompt on phone
+  const promptCard = document.getElementById('phone-prompt-card');
+  if (q && q.prompt && state.phase === 'question') {
+    promptCard.textContent = q.prompt;
+    promptCard.classList.remove('hidden');
+  } else {
+    promptCard.classList.add('hidden');
+  }
+
+  const ansCard = document.getElementById('phone-answer-card');
+  if (q && q.answer && state.answerRevealed) {
+    document.getElementById('phone-answer-text').textContent = q.answer;
+    ansCard.classList.remove('hidden');
+  } else {
+    ansCard.classList.add('hidden');
+  }
+
+  // Determine Buzzer State
+  const isTeamLockedOut = team && state.settings.lockoutMode === 'team' && (state.lockedTeamIds || []).includes(team.id);
+  const isPlayerLockedOut = myPlayerId && (state.lockedPlayerIds || []).includes(myPlayerId);
+  const isLockedOut = isTeamLockedOut || isPlayerLockedOut;
+  const buzz = state.activeBuzz;
+
+  buzzerWrap.classList.remove('armed');
+  buzzerBtn.className = 'buzzer-btn';
+
+  let stateKey = 'wait';
+  if (buzz && buzz.playerId === myPlayerId) {
+    stateKey = 'won';
+    buzzerBtn.classList.add('won');
+    buzzerIcon.textContent = 'LOCKED IN';
+    buzzerLabel.textContent = 'YOU';
+    buzzerSub.textContent = 'Give your answer now';
+    buzzerCaption.textContent = `You buzzed in first for ${buzz.teamName}.`;
+  } else if (buzz && team && buzz.teamId === team.id) {
+    stateKey = 'teammate';
+    buzzerBtn.classList.add('teammate-won');
+    buzzerIcon.textContent = 'YOUR TEAM';
+    buzzerLabel.textContent = 'TEAM';
+    buzzerSub.textContent = `${buzz.playerName} buzzed in`;
+    buzzerCaption.textContent = `Your teammate ${buzz.playerName} is answering.`;
+  } else if (buzz) {
+    stateKey = `other-${buzz.playerId}`;
+    buzzerBtn.classList.add('other-won');
+    buzzerIcon.textContent = 'CLOSED';
+    buzzerLabel.textContent = 'LOCKED';
+    buzzerSub.textContent = `${buzz.teamName} buzzed`;
+    buzzerCaption.textContent = `${buzz.playerName} (${buzz.teamName}) buzzed in first.`;
+  } else if (state.buzzerArmed && isLockedOut) {
+    stateKey = 'locked-out';
+    buzzerBtn.classList.add('locked-out');
+    buzzerIcon.textContent = 'LOCKED OUT';
+    buzzerLabel.textContent = 'OUT';
+    buzzerSub.textContent = isTeamLockedOut ? 'Team locked out' : 'Locked out this Q';
+    buzzerCaption.textContent = 'Other teams can still steal this question.';
+  } else if (state.buzzerArmed) {
+    stateKey = 'armed';
+    buzzerWrap.classList.add('armed');
+    buzzerBtn.classList.add('armed');
+    buzzerIcon.textContent = 'LIVE';
+    buzzerLabel.textContent = 'BUZZ';
+    buzzerSub.textContent = 'Tap to answer';
+    buzzerCaption.textContent = 'Buzzers are live. First tap locks in.';
+  } else {
+    buzzerBtn.classList.add('waiting');
+    buzzerIcon.textContent = state.phase === 'podium' ? 'FINAL' : 'STANDBY';
+    buzzerLabel.textContent = state.phase === 'podium' ? 'END' : 'WAIT';
+    buzzerSub.textContent =
+      state.phase === 'lobby'
+        ? 'Waiting for host to start'
+        : state.phase === 'bonus'
+          ? 'Bonus round in progress'
+          : state.answerRevealed
+            ? 'Answer revealed'
+            : 'Buzzers paused';
+    buzzerCaption.textContent =
+      state.phase === 'lobby'
+        ? 'Share the room code with your teammates.'
+        : 'Watch the stage screen and get ready.';
+  }
+
+  if (stateKey === 'armed' && lastBuzzStateKey !== 'armed' && navigator.vibrate) {
+    navigator.vibrate(25);
+  }
+  lastBuzzStateKey = stateKey;
+
+  // Mini scoreboard
+  document.getElementById('standings-players').textContent = `${state.connectedPlayersCount || 0} online`;
+  document.getElementById('mini-scoreboard').innerHTML = (state.teams || [])
+    .map(
+      (t, idx) => `
+        <div class="mini-score-row" style="--team-color:${escapeHtml(t.color)};">
+          <div class="row" style="gap:7px;min-width:0;">
+            <span class="muted mono text-xs">${idx + 1}.</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</strong>
+          </div>
+          <span class="mono" style="font-weight:700;">${t.score}</span>
+        </div>
+      `
+    )
+    .join('') || `<div class="text-sm muted">No teams yet.</div>`;
+
+  updateTimerText();
+}
+
+timerInterval = setInterval(updateTimerText, 120);

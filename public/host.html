@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuzzStage — Host Console</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/theme-app.css" />
+  <link rel="stylesheet" href="/css/host.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="row" style="gap:12px;">
+      <a href="/" class="brand">
+        <div class="brand-mark">B</div>
+        <div>Buzz<span class="accent">Stage</span></div>
+      </a>
+      <span class="badge badge-gold">Host Console</span>
+      <span class="mono" id="host-room-code" style="font-weight:700;font-size:0.9rem;color:var(--gold-bright);letter-spacing:0.16em;padding:4px 10px;border-radius:4px;background:var(--gold-soft);border:1px solid #6b521f;">----</span>
+    </div>
+
+    <nav class="topbar-nav">
+      <button id="btn-copy-join" class="btn btn-sm btn-outline">Copy Join Link</button>
+      <a id="btn-open-stage" href="/stage" target="_blank" class="btn btn-sm btn-violet">Open Stage Screen</a>
+      <a href="/studio" target="_blank" class="btn btn-sm btn-ghost">Studio</a>
+      <button id="btn-undo" class="btn btn-sm btn-outline" disabled>Undo</button>
+    </nav>
+  </header>
+
+  <main class="host-grid">
+    <!-- LEFT COLUMN: Room QR, Pack Switcher, Question Queue / Mini Board -->
+    <aside class="host-col">
+      <section class="panel col" style="gap:10px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title">Players Join</div>
+          <span class="badge badge-green" id="host-online-count">0 online</span>
+        </div>
+        <div class="qr-mini">
+          <img id="host-qr-img" src="" alt="QR" />
+          <div class="col" style="gap:4px;min-width:0;">
+            <div class="text-xs muted">Phone URL</div>
+            <div id="host-join-url" class="mono text-xs" style="color:var(--cyan);word-break:break-all;font-weight:600;">—</div>
+            <div class="text-xs muted">Code: <strong id="host-code-inline" class="mono" style="color:var(--text-0);">----</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel col" style="gap:10px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title">Active Pack</div>
+          <span class="badge" id="host-mode-badge">—</span>
+        </div>
+        <select id="host-pack-select" class="select"></select>
+        <div class="row" style="gap:6px;">
+          <button id="btn-load-pack-keep" class="btn btn-sm btn-outline" style="flex:1;">Switch (Keep)</button>
+          <button id="btn-load-pack-reset" class="btn btn-sm btn-ghost" style="flex:1;">Switch &amp; Zero</button>
+        </div>
+      </section>
+
+      <section class="panel col" style="gap:10px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title" id="queue-title">Questions</div>
+          <span class="text-xs mono muted" id="queue-progress">0/0</span>
+        </div>
+        <div class="row-wrap" style="gap:6px;">
+          <button id="btn-phase-lobby" class="btn btn-sm btn-outline">Lobby / QR</button>
+          <button id="btn-phase-board" class="btn btn-sm btn-outline hidden">Board</button>
+          <button id="btn-phase-podium" class="btn btn-sm btn-violet">Podium</button>
+        </div>
+        <div id="host-queue-container" class="q-queue"></div>
+      </section>
+    </aside>
+
+    <!-- CENTER COLUMN: Live Stage Controller, Buzzer Judge, Media Remote -->
+    <section class="host-col">
+      <div id="buzzer-judge-slot"></div>
+
+      <section class="panel col" style="gap:14px;">
+        <div class="row-between" style="flex-wrap:wrap;">
+          <div class="row-wrap" style="gap:6px;">
+            <span class="badge" id="ctrl-cat">Lobby</span>
+            <span class="badge badge-gold" id="ctrl-pts">—</span>
+            <span class="badge badge-cyan" id="ctrl-buzz-state">Buzzers Locked</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="btn-prev-q" class="btn btn-sm btn-outline">Prev</button>
+            <button id="btn-next-q" class="btn btn-sm btn-gold">Next Question</button>
+          </div>
+        </div>
+
+        <div class="row-between" style="flex-wrap:wrap;padding:11px 13px;border-radius:6px;background:var(--surface-inset);border:1px solid var(--border);gap:10px;">
+          <div class="row-wrap" style="gap:8px;">
+            <button id="btn-arm-toggle" class="btn btn-green">Open Buzzers (Space)</button>
+            <button id="btn-reset-buzzers" class="btn btn-sm btn-outline">Clear Lockouts</button>
+            <button id="btn-dead-q" class="btn btn-sm btn-ghost">Skip / Dead</button>
+          </div>
+          <div class="row" style="gap:6px;">
+            <span id="host-timer-display" class="mono" style="font-weight:700;font-size:1.1rem;color:var(--text-0);min-width:40px;text-align:right;">12s</span>
+            <input id="host-timer-input" type="number" min="3" max="180" value="12" class="input mono" style="width:62px;padding:5px 7px;text-align:center;" />
+            <button id="btn-timer-start" class="btn btn-sm btn-cyan">Start</button>
+            <button id="btn-timer-pause" class="btn btn-sm btn-outline">Pause</button>
+            <button id="btn-timer-reset" class="btn btn-sm btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <div id="host-main-card" class="host-question-box">
+          <div class="muted text-sm" style="text-align:center;padding:24px 0;">
+            Click <strong>Next Question</strong> or select a question on the left to start.
+          </div>
+        </div>
+
+        <div id="host-media-section" class="hidden col" style="gap:10px;">
+          <div class="media-remote">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+              <div class="row" style="gap:8px;">
+                <span class="badge badge-gold" id="host-media-kind">Media</span>
+                <span class="text-xs muted" id="host-media-label">Synced to Stage Display</span>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <button id="btn-media-play" class="btn btn-sm btn-green">Play on Stage</button>
+                <button id="btn-media-pause" class="btn btn-sm btn-outline">Pause</button>
+                <button id="btn-media-replay" class="btn btn-sm btn-cyan">Replay Clip</button>
+                <button id="btn-media-reveal-video" class="btn btn-sm btn-violet hidden">Reveal Video</button>
+                <button id="btn-media-mute" class="btn btn-sm btn-ghost">Mute Stage</button>
+              </div>
+            </div>
+            <div class="text-xs muted">Host preview (plays locally on this laptop only):</div>
+            <div id="host-media-preview"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel col" style="gap:10px;">
+        <div class="panel-title">Game Rules &amp; Display</div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="opt-lockout">Wrong-answer lockout</label>
+            <select id="opt-lockout" class="select">
+              <option value="team">Lock whole team</option>
+              <option value="player">Lock only that player</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="opt-neg">Default wrong penalty</label>
+            <input id="opt-neg" type="number" class="input mono" value="0" step="5" />
+          </div>
+          <div class="field">
+            <label for="opt-power">Quiz Bowl power pts</label>
+            <input id="opt-power" type="number" class="input mono" value="15" step="5" />
+          </div>
+        </div>
+        <div class="row-wrap" style="gap:18px;margin-top:4px;">
+          <label class="row text-sm" style="cursor:pointer;">
+            <input type="checkbox" id="opt-show-stage" checked /> Show prompt on stage
+          </label>
+          <label class="row text-sm" style="cursor:pointer;">
+            <input type="checkbox" id="opt-show-phones" /> Show prompt on phones
+          </label>
+          <label class="row text-sm" style="cursor:pointer;">
+            <input type="checkbox" id="opt-sfx" checked /> Sound effects
+          </label>
+        </div>
+      </section>
+    </section>
+
+    <!-- RIGHT COLUMN: Teams & Scores + Live Event Feed -->
+    <aside class="host-col">
+      <section class="panel col" style="gap:10px;">
+        <div class="panel-header" style="margin-bottom:0;">
+          <div class="panel-title">Teams &amp; Scores</div>
+          <button id="btn-reset-scores" class="btn btn-sm btn-ghost text-xs">Zero All</button>
+        </div>
+        <form id="add-team-form" class="row" style="gap:6px;">
+          <input id="input-add-team" class="input" maxlength="32" placeholder="Add team name" style="padding:7px 10px;font-size:0.86rem;" />
+          <button type="submit" class="btn btn-sm btn-cyan">Add</button>
+        </form>
+        <div id="host-teams-list" class="col" style="gap:8px;"></div>
+        <div id="host-unassigned" class="col hidden" style="gap:6px;padding-top:8px;border-top:1px solid var(--border);"></div>
+      </section>
+
+      <section class="panel col" style="gap:8px;">
+        <div class="panel-title">Activity Log</div>
+        <div id="host-events" class="event-feed"></div>
+      </section>
+
+      <section class="panel col" style="gap:6px;">
+        <div class="panel-title">Shortcuts</div>
+        <div class="text-xs muted" style="line-height:1.85;">
+          <span class="badge mono">Space</span> Open / lock buzzers<br />
+          <span class="badge mono">C</span> Correct &nbsp; <span class="badge mono">P</span> Power (QB)<br />
+          <span class="badge mono">W</span> Wrong &nbsp; <span class="badge mono">R</span> Reveal answer<br />
+          <span class="badge mono">N</span> Next question &nbsp; <span class="badge mono">L</span> Next clue
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/host.js"></script>
+</body>
+</html>

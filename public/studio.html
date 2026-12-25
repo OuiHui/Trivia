@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuzzStage — Question Studio</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/theme-app.css" />
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="row" style="gap:12px;">
+      <a href="/" class="brand">
+        <div class="brand-mark">B</div>
+        <div>Buzz<span class="accent">Stage</span></div>
+      </a>
+      <span class="badge">Question Studio</span>
+    </div>
+    <nav class="topbar-nav">
+      <button id="btn-import-pack" class="btn btn-sm btn-outline">Import JSON</button>
+      <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+      <button id="btn-new-pack" class="btn btn-sm btn-gold">New Pack</button>
+      <a href="/" class="btn btn-sm btn-ghost">Hub</a>
+    </nav>
+  </header>
+
+  <main class="studio-layout">
+    <aside class="panel col" style="gap:12px;">
+      <div class="panel-header" style="margin-bottom:0;">
+        <div class="panel-title">Trivia Packs</div>
+        <span class="text-xs muted mono" id="packs-count">0</span>
+      </div>
+      <div id="pack-list" class="pack-list"></div>
+    </aside>
+
+    <section class="col" style="gap:16px;" id="studio-main">
+      <div class="panel" style="text-align:center;padding:48px 24px;">
+        <p class="muted">Select a pack on the left or create a new one.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Create / Edit Pack Modal -->
+  <div id="pack-modal" class="modal-backdrop hidden">
+    <div class="modal-card col" style="gap:14px;">
+      <div class="row-between">
+        <h3 id="pack-modal-title">New Trivia Pack</h3>
+        <button id="close-pack-modal" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div class="field">
+        <label for="pm-title">Pack Title</label>
+        <input id="pm-title" class="input" placeholder="e.g., 90s Film & Soundtrack Night" />
+      </div>
+      <div class="field">
+        <label for="pm-desc">Description</label>
+        <textarea id="pm-desc" class="textarea" placeholder="Short note about what's inside" style="min-height:68px;"></textarea>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="pm-mode">Format</label>
+          <select id="pm-mode" class="select">
+            <option value="classic">Classic Buzzer</option>
+            <option value="quizbowl">Quiz Bowl (Power / Neg / Bonus)</option>
+            <option value="jeopardy">Jeopardy Board</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pm-cat">Primary Category</label>
+          <input id="pm-cat" class="input" list="category-datalist" placeholder="Film, Music, Quiz Bowl..." />
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label for="pm-pts">Default Points</label>
+          <input id="pm-pts" type="number" class="input mono" value="100" />
+        </div>
+        <div class="field">
+          <label for="pm-neg">Wrong Penalty</label>
+          <input id="pm-neg" type="number" class="input mono" value="0" />
+        </div>
+        <div class="field">
+          <label for="pm-timer">Timer (sec)</label>
+          <input id="pm-timer" type="number" class="input mono" value="12" />
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;gap:8px;">
+        <button id="cancel-pack-modal" class="btn btn-ghost">Cancel</button>
+        <button id="save-pack-modal" class="btn btn-gold">Save Pack</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Question + Media Clip Modal -->
+  <div id="q-modal" class="modal-backdrop hidden">
+    <div class="modal-card col" style="max-width:740px;gap:14px;">
+      <div class="row-between">
+        <h3 id="q-modal-title">Add Question</h3>
+        <button id="close-q-modal" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="qm-cat">Category</label>
+          <input id="qm-cat" class="input" list="category-datalist" placeholder="Film, Music, History..." />
+        </div>
+        <div class="field">
+          <label for="qm-pts">Points</label>
+          <input id="qm-pts" type="number" class="input mono" value="100" step="10" />
+        </div>
+        <div class="field">
+          <label for="qm-diff">Difficulty</label>
+          <select id="qm-diff" class="select">
+            <option value="Easy">Easy</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Hard">Hard</option>
+            <option value="Varsity">Varsity</option>
+            <option value="Open">Open</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="qm-qb-options" class="grid-2 hidden">
+        <div class="field">
+          <label for="qm-power">Power Points (*)</label>
+          <input id="qm-power" type="number" class="input mono" value="15" />
+        </div>
+        <div class="field">
+          <label for="qm-neg">Neg Penalty</label>
+          <input id="qm-neg" type="number" class="input mono" value="-5" />
+        </div>
+      </div>
+
+      <label id="qm-dd-row" class="row text-sm hidden" style="cursor:pointer;">
+        <input type="checkbox" id="qm-dd" /> Mark as Daily Double clue
+      </label>
+
+      <div class="field">
+        <label for="qm-prompt">Question prompt (use <code class="mono">(*)</code> for a Quiz Bowl power mark)</label>
+        <textarea id="qm-prompt" class="textarea" placeholder="Write the question or describe what players should identify from the clip."></textarea>
+      </div>
+
+      <div id="qm-clues-wrap" class="field hidden">
+        <label for="qm-clues">Progressive clues (one sentence per line, revealed sequentially on stage)</label>
+        <textarea id="qm-clues" class="textarea" placeholder="Clue 1 (hardest)&#10;Clue 2&#10;(*) Clue 3 (power mark)&#10;Clue 4 (giveaway)"></textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="qm-answer">Correct Answer</label>
+          <input id="qm-answer" class="input" placeholder="e.g., Interstellar (Hans Zimmer)" />
+        </div>
+        <div class="field">
+          <label for="qm-notes">Host Notes / Alternate Answers</label>
+          <input id="qm-notes" class="input" placeholder="e.g., Accept surname only" />
+        </div>
+      </div>
+
+      <!-- MEDIA CLIP STUDIO -->
+      <div class="panel-solid col" style="gap:12px;">
+        <div class="row-between">
+          <span class="panel-title">Attach Audio, Film Clip, or Image</span>
+          <button type="button" id="btn-clear-media" class="btn btn-sm btn-ghost text-xs">Remove</button>
+        </div>
+
+        <div class="media-tab-bar">
+          <button type="button" data-mtab="upload" class="active">Upload File</button>
+          <button type="button" data-mtab="url">YouTube / URL</button>
+          <button type="button" data-mtab="library">Clip Library</button>
+        </div>
+
+        <div id="mtab-upload" class="col" style="gap:8px;">
+          <div id="media-dropzone" class="dropzone">
+            <strong>Drop an audio, video, or image file here, or click to browse</strong>
+            <div class="text-xs muted mt-1">MP3, WAV, M4A, OGG, FLAC, MP4, WebM, MOV, JPG, PNG, WebP, GIF (max 150 MB)</div>
+            <input id="media-file-input" type="file" accept="audio/*,video/*,image/*" class="hidden" />
+          </div>
+          <div id="upload-status" class="text-xs muted hidden"></div>
+        </div>
+
+        <div id="mtab-url" class="col hidden" style="gap:8px;">
+          <div class="row" style="gap:8px;">
+            <input id="qm-media-url" class="input" placeholder="Paste YouTube URL or direct MP3/MP4/image link" />
+            <button type="button" id="btn-apply-url" class="btn btn-sm btn-cyan">Preview</button>
+          </div>
+          <div class="text-xs muted">YouTube clips embed directly on stage and honor your start and end timestamps.</div>
+        </div>
+
+        <div id="mtab-library" class="col hidden" style="gap:8px;">
+          <div id="upload-library-grid" class="upload-lib-grid"></div>
+        </div>
+
+        <div id="qm-media-config" class="col hidden" style="gap:10px;padding-top:8px;border-top:1px solid var(--border);">
+          <div class="row-between">
+            <span id="qm-media-badge" class="badge badge-gold">Clip Ready</span>
+            <input id="qm-media-label" class="input" style="max-width:300px;padding:6px 10px;font-size:0.84rem;" placeholder="Label (e.g., Opening theme)" />
+          </div>
+
+          <div id="qm-media-preview"></div>
+
+          <div class="grid-2" id="qm-trim-row">
+            <div class="field">
+              <label for="qm-start">Start Time (sec)</label>
+              <div class="row" style="gap:6px;">
+                <input id="qm-start" type="number" min="0" step="0.5" class="input mono" value="0" />
+                <button type="button" id="btn-set-start-now" class="btn btn-sm btn-outline" title="Capture current playback time">Set Now</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="qm-end">End Time (sec, optional)</label>
+              <div class="row" style="gap:6px;">
+                <input id="qm-end" type="number" min="0" step="0.5" class="input mono" placeholder="Full clip" />
+                <button type="button" id="btn-set-end-now" class="btn btn-sm btn-outline" title="Capture current playback time">Set Now</button>
+              </div>
+            </div>
+          </div>
+
+          <label id="qm-blind-row" class="row text-sm hidden" style="cursor:pointer;">
+            <input type="checkbox" id="qm-blind-video" />
+            Blind audio mode (hide video on stage until host clicks Reveal Video)
+          </label>
+        </div>
+      </div>
+
+      <div id="qm-bonus-wrap" class="col hidden" style="gap:8px;">
+        <div class="panel-title">Optional 3-Part Bonus</div>
+        <input id="qm-bonus-leadin" class="input" placeholder="Bonus lead-in (e.g., Name these three composers for 10 points each:)" />
+        <div id="qm-bonus-parts" class="col" style="gap:8px;"></div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end;gap:8px;">
+        <button id="cancel-q-modal" class="btn btn-ghost">Cancel</button>
+        <button id="save-q-modal" class="btn btn-gold">Save Question</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="category-datalist"></datalist>
+
+  <script type="module" src="/js/studio.js"></script>
+</body>
+</html>

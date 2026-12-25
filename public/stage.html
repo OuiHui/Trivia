@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BuzzStage — Stage Display</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/theme-app.css" />
+  <link rel="stylesheet" href="/css/stage.css" />
+</head>
+<body class="stage-body">
+  <div class="stage-shell">
+    <header class="stage-header">
+      <div class="row" style="gap:14px;">
+        <a href="/" class="brand" style="font-size:1.25rem;">
+          <div class="brand-mark" style="background:var(--gold-bright);color:var(--ink);border-color:#000;box-shadow:none;">B</div>
+          <div>Buzz<span class="accent">Stage</span></div>
+        </a>
+        <div id="stage-pack-title" class="stage-pack-tag">Connecting...</div>
+      </div>
+
+      <div class="row" style="gap:12px;">
+        <div id="stage-timer" class="stage-timer hidden">12s</div>
+        <button id="btn-enable-audio" class="btn btn-sm" style="background:#e0aa3a;color:#191714;border-color:#000;">Enable Audio</button>
+        <div class="stage-room-badge">
+          <span style="font-size:0.7rem;opacity:0.72;letter-spacing:0.1em;">ROOM</span>
+          <span id="stage-room-code">----</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="stage-main" class="stage-main"></main>
+
+    <footer id="stage-scoreboard" class="stage-scoreboard"></footer>
+  </div>
+
+  <!-- Missing room overlay -->
+  <div id="stage-picker" class="modal-backdrop hidden">
+    <div class="modal-card col" style="gap:14px;">
+      <h2>Select a Room to Display</h2>
+      <div id="stage-rooms-list" class="col"></div>
+      <form id="stage-code-form" class="row">
+        <input id="stage-code-input" class="input mono" maxlength="4" placeholder="Enter 4-letter code" style="text-transform:uppercase;letter-spacing:0.15em;" />
+        <button type="submit" class="btn btn-gold">Open</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/stage.js"></script>
+</body>
+</html>
