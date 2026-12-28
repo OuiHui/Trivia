@@ -14,6 +14,7 @@ store.ensureDirs();
 store.listPacks();
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
@@ -75,7 +76,23 @@ function getLocalAddresses() {
   return addresses;
 }
 
+function isPrivateOrLocalHost(hostname) {
+  const clean = String(hostname || '').split(':')[0].toLowerCase();
+  if (!clean || clean === 'localhost' || clean === '127.0.0.1' || clean === '::1') return true;
+  if (clean.startsWith('192.168.') || clean.startsWith('10.')) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)) return true;
+  return false;
+}
+
 function getPrimaryJoinBaseUrl(req) {
+  if (process.env.PUBLIC_URL) {
+    return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  }
+  const reqHost = req?.headers?.['x-forwarded-host']?.split(',')[0]?.trim() || req?.headers?.host || '';
+  if (reqHost && !isPrivateOrLocalHost(reqHost)) {
+    const reqProto = req?.headers?.['x-forwarded-proto']?.split(',')[0]?.trim() || req?.protocol || 'https';
+    return `${reqProto}://${reqHost}`;
+  }
   const ips = getLocalAddresses();
   // Prefer typical Wi-Fi/LAN RFC1918 addresses
   const preferred =
@@ -84,7 +101,7 @@ function getPrimaryJoinBaseUrl(req) {
     ips.find((i) => /^172\.(1[6-9]|2\d|3[0-1])\./.test(i.address)) ||
     ips[0];
   if (preferred) return `http://${preferred.address}:${PORT}`;
-  const host = req?.headers?.host || `localhost:${PORT}`;
+  const host = reqHost || `localhost:${PORT}`;
   return `http://${host}`;
 }
 
@@ -104,6 +121,7 @@ function emitSfx(room, name, payload = {}) {
 }
 
 // Pretty page routes
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
 app.get('/host', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'host.html')));
 app.get('/stage', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'stage.html')));
 app.get('/play', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
