@@ -219,6 +219,64 @@ app.post('/api/packs/:id/questions', (req, res) => {
   res.status(201).json(result);
 });
 
+app.post('/api/packs/:id/questions/bulk', (req, res) => {
+  const list = req.body?.questions;
+  if (!Array.isArray(list) || list.length === 0) {
+    return res.status(400).json({ error: 'Provide a non-empty questions array.' });
+  }
+  const result = store.addQuestionsBulk(req.params.id, list);
+  if (!result) return res.status(404).json({ error: 'Pack not found.' });
+  res.status(201).json(result);
+});
+
+// Lightweight YouTube metadata lookup (no API key required)
+function extractYouTubeId(input) {
+  if (!input) return null;
+  const raw = String(input).trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+  const patterns = [
+    /(?:music\.youtube\.com|youtube\.com|youtube-nocookie\.com)\/(?:watch\?v=|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const re of patterns) {
+    const m = raw.match(re);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+app.get('/api/youtube/oembed', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim();
+  const videoId = extractYouTubeId(rawUrl);
+  if (!videoId) {
+    return res.status(400).json({ error: 'Invalid YouTube URL or video ID.' });
+  }
+  const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const fallbackThumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const resp = await fetch(oembedUrl, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!resp.ok) {
+      return res.json({ videoId, url: canonicalUrl, title: '', authorName: '', thumbnailUrl: fallbackThumb, ok: false });
+    }
+    const data = await resp.json();
+    res.json({
+      ok: true,
+      videoId,
+      url: canonicalUrl,
+      title: String(data.title || '').trim(),
+      authorName: String(data.author_name || '').trim(),
+      thumbnailUrl: data.thumbnail_url || fallbackThumb,
+    });
+  } catch (_err) {
+    res.json({ videoId, url: canonicalUrl, title: '', authorName: '', thumbnailUrl: fallbackThumb, ok: false });
+  }
+});
+
 app.put('/api/packs/:id/questions/:qid', (req, res) => {
   const result = store.updateQuestion(req.params.id, req.params.qid, req.body || {});
   if (!result) return res.status(404).json({ error: 'Pack or question not found.' });

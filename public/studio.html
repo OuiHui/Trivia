@@ -180,10 +180,18 @@
 
         <div id="mtab-url" class="col hidden" style="gap:8px;">
           <div class="row" style="gap:8px;">
-            <input id="qm-media-url" class="input" placeholder="Paste YouTube URL or direct MP3/MP4/image link" />
-            <button type="button" id="btn-apply-url" class="btn btn-sm btn-cyan">Preview</button>
+            <input id="qm-media-url" class="input" placeholder="Paste any YouTube URL (timestamps like ?t=1m15s auto-fill!)" />
+            <button type="button" id="btn-apply-url" class="btn btn-sm btn-cyan">Load</button>
           </div>
-          <div class="text-xs muted">YouTube clips embed directly on stage and honor your start and end timestamps.</div>
+          <div id="yt-meta-bar" class="yt-meta-bar hidden">
+            <img id="yt-meta-thumb" class="yt-meta-thumb" src="" alt="" />
+            <div class="col" style="gap:2px;flex:1;min-width:0;">
+              <strong id="yt-meta-title" style="font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></strong>
+              <span id="yt-meta-author" class="text-xs muted"></span>
+            </div>
+            <button type="button" id="btn-yt-use-answer" class="btn btn-sm btn-outline" style="flex-shrink:0;">Use as Answer</button>
+          </div>
+          <div class="text-xs muted">Supports youtube.com, youtu.be, music.youtube.com, shorts, and live links. Pasting automatically loads the clip and extracts <code>?t=</code> / <code>start=</code> / <code>end=</code>.</div>
         </div>
 
         <div id="mtab-library" class="col hidden" style="gap:8px;">
@@ -191,33 +199,45 @@
         </div>
 
         <div id="qm-media-config" class="col hidden" style="gap:10px;padding-top:8px;border-top:1px solid var(--border);">
-          <div class="row-between">
-            <span id="qm-media-badge" class="badge badge-gold">Clip Ready</span>
-            <input id="qm-media-label" class="input" style="max-width:300px;padding:6px 10px;font-size:0.84rem;" placeholder="Label (e.g., Opening theme)" />
+          <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+            <div class="row" style="gap:6px;">
+              <span id="qm-media-badge" class="badge badge-gold">Clip Ready</span>
+              <button type="button" id="btn-preview-clip" class="btn btn-sm btn-cyan">Play Snippet</button>
+            </div>
+            <input id="qm-media-label" class="input" style="max-width:300px;padding:6px 10px;font-size:0.84rem;" placeholder="Host label (hidden in blind mode)" />
           </div>
 
           <div id="qm-media-preview"></div>
 
           <div class="grid-2" id="qm-trim-row">
             <div class="field">
-              <label for="qm-start">Start Time (sec)</label>
+              <label for="qm-start">Start Time (mm:ss or sec)</label>
               <div class="row" style="gap:6px;">
-                <input id="qm-start" type="number" min="0" step="0.5" class="input mono" value="0" />
+                <input id="qm-start" type="text" class="input mono" value="0:00" placeholder="0:00" />
                 <button type="button" id="btn-set-start-now" class="btn btn-sm btn-outline" title="Capture current playback time">Set Now</button>
               </div>
             </div>
             <div class="field">
-              <label for="qm-end">End Time (sec, optional)</label>
+              <label for="qm-end">End Time (mm:ss or sec, optional)</label>
               <div class="row" style="gap:6px;">
-                <input id="qm-end" type="number" min="0" step="0.5" class="input mono" placeholder="Full clip" />
+                <input id="qm-end" type="text" class="input mono" placeholder="Full clip" />
                 <button type="button" id="btn-set-end-now" class="btn btn-sm btn-outline" title="Capture current playback time">Set Now</button>
               </div>
             </div>
           </div>
 
+          <div id="qm-clip-presets" class="clip-preset-row">
+            <span class="text-xs muted" style="margin-right:4px;">Clip length:</span>
+            <button type="button" class="btn btn-outline" data-clip-len="10">+10s</button>
+            <button type="button" class="btn btn-outline" data-clip-len="15">+15s</button>
+            <button type="button" class="btn btn-outline" data-clip-len="20">+20s</button>
+            <button type="button" class="btn btn-outline" data-clip-len="30">+30s</button>
+            <button type="button" class="btn btn-ghost" data-clip-len="clear">Full clip</button>
+          </div>
+
           <label id="qm-blind-row" class="row text-sm hidden" style="cursor:pointer;">
             <input type="checkbox" id="qm-blind-video" />
-            Blind audio mode (hide video on stage until host clicks Reveal Video)
+            Blind audio mode (hide video &amp; title on Stage until host clicks Reveal Video)
           </label>
         </div>
       </div>
@@ -228,9 +248,78 @@
         <div id="qm-bonus-parts" class="col" style="gap:8px;"></div>
       </div>
 
-      <div class="row" style="justify-content:flex-end;gap:8px;">
+      <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;">
         <button id="cancel-q-modal" class="btn btn-ghost">Cancel</button>
+        <button id="save-q-another" class="btn btn-cyan hidden">Save &amp; Add Another</button>
         <button id="save-q-modal" class="btn btn-gold">Save Question</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Quick-Add YouTube Clips Modal -->
+  <div id="yt-bulk-modal" class="modal-backdrop hidden">
+    <div class="modal-card col" style="max-width:780px;gap:14px;">
+      <div class="row-between">
+        <div>
+          <h3>Quick Add YouTube Clips</h3>
+          <div class="text-xs muted mt-1">Paste one or many YouTube URLs to turn them into blind audio trivia questions in seconds.</div>
+        </div>
+        <button id="close-yt-bulk" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="ytb-cat">Category</label>
+          <input id="ytb-cat" class="input" list="category-datalist" value="Music" />
+        </div>
+        <div class="field">
+          <label for="ytb-pts">Points</label>
+          <input id="ytb-pts" type="number" class="input mono" value="100" step="10" />
+        </div>
+        <div class="field">
+          <label for="ytb-len">Default Clip Length</label>
+          <select id="ytb-len" class="select">
+            <option value="10">10 seconds</option>
+            <option value="15" selected>15 seconds</option>
+            <option value="20">20 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="0">Full clip</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="ytb-prompt">Default Prompt (used for all clips)</label>
+        <input id="ytb-prompt" class="input" value="Listen to this clip and name the song and artist." />
+      </div>
+
+      <div class="row-wrap" style="gap:16px;">
+        <label class="row text-sm" style="cursor:pointer;">
+          <input type="checkbox" id="ytb-blind" checked />
+          Blind audio mode (hide video &amp; title on Stage)
+        </label>
+        <label class="row text-sm" style="cursor:pointer;">
+          <input type="checkbox" id="ytb-autofill-title" checked />
+          Use YouTube title as answer when blank
+        </label>
+      </div>
+
+      <div class="field">
+        <label for="ytb-input">Paste YouTube links (one per line)</label>
+        <textarea id="ytb-input" class="textarea mono" style="min-height:110px;font-size:0.84rem;" placeholder="https://youtu.be/dQw4w9WgXcQ?t=42 | Never Gonna Give You Up - Rick Astley&#10;https://www.youtube.com/watch?v=fJ9rUzIMcZQ | 0:55-1:12 | Bohemian Rhapsody - Queen&#10;https://www.youtube.com/watch?v=Zi_XLOBDo_Y?t=30"></textarea>
+        <div class="text-xs muted">Optional format: <code>URL | Answer</code> or <code>URL | start-end | Answer</code>. URL timestamps (<code>?t=</code>) are detected automatically.</div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <button type="button" id="btn-ytb-parse" class="btn btn-cyan">Load &amp; Fetch Titles</button>
+        <span id="ytb-status" class="text-xs muted"></span>
+      </div>
+
+      <div id="ytb-rows" class="yt-bulk-list hidden"></div>
+
+      <div class="row" style="justify-content:flex-end;gap:8px;">
+        <button type="button" id="cancel-yt-bulk" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="btn-ytb-save" class="btn btn-gold" disabled>Add 0 Clips</button>
       </div>
     </div>
   </div>

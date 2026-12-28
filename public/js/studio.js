@@ -1,4 +1,4 @@
-import { api, CATEGORIES, detectUrlMediaKind, escapeHtml, formatBytes, formatTime, mediaIcon, MODE_LABELS, parseYouTubeId, toast } from './common.js';
+import { api, CATEGORIES, detectUrlMediaKind, escapeHtml, formatBytes, formatTime, formatTimeInput, mediaIcon, MODE_LABELS, parseTimeInput, parseYouTubeId, parseYouTubeUrlInfo, toast } from './common.js';
 import { TriviaMediaPlayer } from './mediaPlayer.js';
 
 let packs = [];
@@ -8,6 +8,9 @@ let editingQuestionId = null;
 let draftMedia = null;
 let studioPreviewPlayer = null;
 let lastCapturedTime = 0;
+let lastYtMeta = null;
+let ytMetaReqToken = 0;
+let bulkItems = [];
 
 // Populate category autocomplete datalist
 document.getElementById('category-datalist').innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
@@ -88,9 +91,13 @@ function renderSelectedPack() {
         </div>
       </div>
 
-      <div class="row-between" style="padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap;">
+      <div class="row-between" style="padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
         <div class="panel-title">Questions (${pack.questions.length})</div>
-        <button id="btn-add-question" class="btn btn-cyan">Add Question</button>
+        <div class="row-wrap" style="gap:6px;">
+          <button id="btn-bulk-yt" class="btn btn-sm btn-outline">Bulk YouTube</button>
+          <button id="btn-add-yt" class="btn btn-sm btn-cyan">+ YouTube Clip</button>
+          <button id="btn-add-question" class="btn btn-gold">Add Question</button>
+        </div>
       </div>
 
       <div class="col" style="gap:8px;" id="studio-questions-list">
@@ -105,7 +112,7 @@ function renderSelectedPack() {
                         <span class="badge badge-violet" style="font-size:0.72rem;">${escapeHtml(q.category)}</span>
                         <span class="badge badge-gold mono" style="font-size:0.72rem;">${q.points} pts</span>
                         ${q.dailyDouble ? `<span class="badge badge-amber" style="font-size:0.7rem;">DAILY DOUBLE</span>` : ''}
-                        ${q.media ? `<span class="badge badge-cyan" style="font-size:0.7rem;">${mediaIcon(q.media.kind)}${q.media.endTime ? ` ${formatTime(q.media.startTime || 0)}–${formatTime(q.media.endTime)}` : ''}</span>` : ''}
+                        ${q.media ? `<span class="badge badge-cyan" style="font-size:0.7rem;">${mediaIcon(q.media.kind)}${q.media.endTime ? ` ${formatTime(q.media.startTime || 0)}–${formatTime(q.media.endTime)}` : q.media.startTime ? ` ${formatTime(q.media.startTime)}+` : ''}${q.media.hideVideoInitially ? ' · BLIND' : ''}</span>` : ''}
                         ${q.bonus?.parts?.length ? `<span class="badge badge-green" style="font-size:0.7rem;">BONUS (${q.bonus.parts.length})</span>` : ''}
                       </div>
                       <div style="font-size:0.95rem;line-height:1.45;color:var(--text-0);">${escapeHtml(q.prompt)}</div>
@@ -146,6 +153,8 @@ function renderSelectedPack() {
     loadPacks();
   });
   document.getElementById('btn-add-question').addEventListener('click', () => openQuestionModal(null));
+  document.getElementById('btn-add-yt').addEventListener('click', () => openQuestionModal(null, { youtubeQuick: true }));
+  document.getElementById('btn-bulk-yt').addEventListener('click', openBulkYtModal);
 
   studioMain.querySelectorAll('[data-edit-q]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -243,16 +252,17 @@ document.getElementById('save-pack-modal').addEventListener('click', async () =>
   }
 });
 
+function selectMediaTab(tab) {
+  document.querySelectorAll('[data-mtab]').forEach((b) => b.classList.toggle('active', b.dataset.mtab === tab));
+  document.getElementById('mtab-upload').classList.toggle('hidden', tab !== 'upload');
+  document.getElementById('mtab-url').classList.toggle('hidden', tab !== 'url');
+  document.getElementById('mtab-library').classList.toggle('hidden', tab !== 'library');
+  if (tab === 'library') loadUploadLibrary();
+}
+
 // Media Tabs inside Question Modal
 document.querySelectorAll('[data-mtab]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const tab = btn.dataset.mtab;
-    document.querySelectorAll('[data-mtab]').forEach((b) => b.classList.toggle('active', b === btn));
-    document.getElementById('mtab-upload').classList.toggle('hidden', tab !== 'upload');
-    document.getElementById('mtab-url').classList.toggle('hidden', tab !== 'url');
-    document.getElementById('mtab-library').classList.toggle('hidden', tab !== 'library');
-    if (tab === 'library') loadUploadLibrary();
-  });
+  btn.addEventListener('click', () => selectMediaTab(btn.dataset.mtab));
 });
 
 async function loadUploadLibrary() {
@@ -337,48 +347,147 @@ async function uploadMediaFile(file) {
   }
 }
 
-// Paste YouTube / URL
-document.getElementById('btn-apply-url').addEventListener('click', () => {
-  const raw = document.getElementById('qm-media-url').value.trim();
-  if (!raw) return toast('Paste a YouTube or media URL first.', 'error');
-  const kind = detectUrlMediaKind(raw);
-  if (kind === 'youtube' && !parseYouTubeId(raw)) {
-    return toast('Could not parse YouTube video ID.', 'error');
+// Paste YouTube / URL with auto-timestamp extraction & title lookup
+const ytMetaBar = document.getElementById('yt-meta-bar');
+const mediaUrlInput = document.getElementById('qm-media-url');
+
+function hideYtMeta() {
+  lastYtMeta = null;
+  ytMetaBar.classList.add('hidden');
+}
+
+async function fetchYtMeta(url) {
+  const token = ++ytMetaReqToken;
+  try {
+    const info = await api(`/api/youtube/oembed?url=${encodeURIComponent(url)}`);
+    if (token !== ytMetaReqToken) return;
+    lastYtMeta = info;
+    if (info.title) {
+      document.getElementById('yt-meta-thumb').src = info.thumbnailUrl || '';
+      document.getElementById('yt-meta-title').textContent = info.title;
+      document.getElementById('yt-meta-author').textContent = info.authorName || 'YouTube';
+      ytMetaBar.classList.remove('hidden');
+      const labelEl = document.getElementById('qm-media-label');
+      if (!labelEl.value.trim() || labelEl.value.trim() === 'YouTube Clip') {
+        labelEl.value = info.title;
+      }
+    } else {
+      ytMetaBar.classList.add('hidden');
+    }
+  } catch (_) {
+    if (token === ytMetaReqToken) ytMetaBar.classList.add('hidden');
   }
+}
+
+document.getElementById('btn-yt-use-answer').addEventListener('click', () => {
+  if (!lastYtMeta?.title) return;
+  const answerEl = document.getElementById('qm-answer');
+  answerEl.value = lastYtMeta.title;
+  answerEl.focus();
+  toast('Copied title to Answer', 'info', 1400);
+});
+
+function applyMediaUrl({ silentIfEmpty = false } = {}) {
+  const raw = mediaUrlInput.value.trim();
+  if (!raw) {
+    if (!silentIfEmpty) toast('Paste a YouTube or media URL first.', 'error');
+    return;
+  }
+  const kind = detectUrlMediaKind(raw);
+  if (kind === 'youtube') {
+    const ytInfo = parseYouTubeUrlInfo(raw);
+    if (!ytInfo) {
+      if (!silentIfEmpty) toast('Could not parse YouTube video ID.', 'error');
+      return;
+    }
+    const startSec = ytInfo.startTime ?? 0;
+    const endSec = ytInfo.endTime ?? null;
+    const isSameVideo = draftMedia?.kind === 'youtube' && parseYouTubeId(draftMedia.url) === ytInfo.videoId;
+    setDraftMedia({
+      kind: 'youtube',
+      source: 'url',
+      url: ytInfo.canonicalUrl,
+      label: isSameVideo && draftMedia?.label ? draftMedia.label : 'YouTube Clip',
+      startTime: startSec,
+      endTime: endSec,
+      // Default YouTube audio trivia clips to blind mode (hide video & title on stage)
+      hideVideoInitially: isSameVideo ? Boolean(draftMedia?.hideVideoInitially) : true,
+    });
+    if (ytInfo.startTime !== null || ytInfo.endTime !== null) {
+      const rangeMsg = ytInfo.endTime !== null
+        ? `${formatTime(startSec)} → ${formatTime(endSec)}`
+        : `start ${formatTime(startSec)}`;
+      toast(`Detected timestamp (${rangeMsg}) from URL`, 'info', 2000);
+    }
+    fetchYtMeta(ytInfo.canonicalUrl);
+    return;
+  }
+  hideYtMeta();
   setDraftMedia({
     kind,
     source: 'url',
     url: raw,
-    label: kind === 'youtube' ? 'YouTube Clip' : `${kind.toUpperCase()} Clip`,
+    label: `${kind.toUpperCase()} Clip`,
     startTime: 0,
     endTime: null,
     hideVideoInitially: false,
   });
+}
+
+document.getElementById('btn-apply-url').addEventListener('click', () => applyMediaUrl());
+mediaUrlInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyMediaUrl();
+  }
 });
+mediaUrlInput.addEventListener('paste', () => {
+  setTimeout(() => {
+    const val = mediaUrlInput.value.trim();
+    if (parseYouTubeId(val) || /^https?:\/\//i.test(val)) {
+      applyMediaUrl({ silentIfEmpty: true });
+    }
+  }, 40);
+});
+
+function readTrimValues() {
+  const startRaw = document.getElementById('qm-start').value;
+  const endRaw = document.getElementById('qm-end').value;
+  const startParsed = parseTimeInput(startRaw);
+  const endParsed = parseTimeInput(endRaw);
+  return {
+    startTime: startParsed !== null ? startParsed : 0,
+    endTime: endRaw.trim() === '' ? null : endParsed,
+  };
+}
 
 function setDraftMedia(media) {
   draftMedia = media ? { ...media } : null;
   const cfg = document.getElementById('qm-media-config');
   if (!draftMedia) {
     cfg.classList.add('hidden');
+    hideYtMeta();
     if (studioPreviewPlayer) {
       studioPreviewPlayer.destroy();
       studioPreviewPlayer = null;
     }
+    lastCapturedTime = 0;
     return;
   }
 
   cfg.classList.remove('hidden');
   document.getElementById('qm-media-badge').textContent = `${mediaIcon(draftMedia.kind)} CLIP`;
   document.getElementById('qm-media-label').value = draftMedia.label || '';
-  document.getElementById('qm-start').value = draftMedia.startTime ?? 0;
-  document.getElementById('qm-end').value = draftMedia.endTime ?? '';
+  document.getElementById('qm-start').value = formatTimeInput(draftMedia.startTime ?? 0) || '0:00';
+  document.getElementById('qm-end').value = draftMedia.endTime !== null && draftMedia.endTime !== undefined && draftMedia.endTime !== '' ? formatTimeInput(draftMedia.endTime) : '';
   document.getElementById('qm-blind-video').checked = Boolean(draftMedia.hideVideoInitially);
 
   const isTimeBased = draftMedia.kind !== 'image';
   const isVideoLike = draftMedia.kind === 'video' || draftMedia.kind === 'youtube';
   document.getElementById('qm-trim-row').classList.toggle('hidden', !isTimeBased);
+  document.getElementById('qm-clip-presets').classList.toggle('hidden', !isTimeBased);
   document.getElementById('qm-blind-row').classList.toggle('hidden', !isVideoLike);
+  document.getElementById('btn-preview-clip').classList.toggle('hidden', !isTimeBased);
 
   renderMediaPreview();
 }
@@ -392,38 +501,74 @@ function renderMediaPreview() {
       onTimeUpdate: (t) => { lastCapturedTime = t; },
     });
   }
+  const { startTime, endTime } = readTrimValues();
   studioPreviewPlayer.render(
     {
       ...draftMedia,
-      startTime: Number(document.getElementById('qm-start').value) || 0,
-      endTime: document.getElementById('qm-end').value === '' ? null : Number(document.getElementById('qm-end').value),
+      startTime,
+      endTime,
     },
     { revealVideo: true, muted: false }
   );
 }
 
 document.getElementById('btn-clear-media').addEventListener('click', () => setDraftMedia(null));
-document.getElementById('qm-start').addEventListener('change', renderMediaPreview);
-document.getElementById('qm-end').addEventListener('change', renderMediaPreview);
+document.getElementById('qm-start').addEventListener('change', () => {
+  const { startTime } = readTrimValues();
+  document.getElementById('qm-start').value = formatTimeInput(startTime) || '0:00';
+  renderMediaPreview();
+});
+document.getElementById('qm-end').addEventListener('change', () => {
+  const raw = document.getElementById('qm-end').value.trim();
+  if (raw) {
+    const parsed = parseTimeInput(raw);
+    if (parsed !== null) document.getElementById('qm-end').value = formatTimeInput(parsed);
+  }
+  renderMediaPreview();
+});
 document.getElementById('btn-set-start-now').addEventListener('click', () => {
-  const val = Math.round(lastCapturedTime * 10) / 10;
-  document.getElementById('qm-start').value = val;
+  const live = studioPreviewPlayer ? studioPreviewPlayer.getCurrentTime() : lastCapturedTime;
+  const val = Math.max(0, Math.round(live * 10) / 10);
+  document.getElementById('qm-start').value = formatTimeInput(val) || '0:00';
   renderMediaPreview();
   toast(`Start set to ${formatTime(val)}`, 'info', 1400);
 });
 document.getElementById('btn-set-end-now').addEventListener('click', () => {
-  const val = Math.round(lastCapturedTime * 10) / 10;
-  document.getElementById('qm-end').value = val;
+  const live = studioPreviewPlayer ? studioPreviewPlayer.getCurrentTime() : lastCapturedTime;
+  const val = Math.max(0, Math.round(live * 10) / 10);
+  document.getElementById('qm-end').value = formatTimeInput(val) || '0:00';
   renderMediaPreview();
   toast(`End set to ${formatTime(val)}`, 'info', 1400);
 });
+document.getElementById('btn-preview-clip').addEventListener('click', () => {
+  renderMediaPreview();
+  studioPreviewPlayer?.playSnippet();
+});
+document.querySelectorAll('[data-clip-len]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const len = btn.dataset.clipLen;
+    if (len === 'clear') {
+      document.getElementById('qm-end').value = '';
+    } else {
+      const { startTime } = readTrimValues();
+      const targetEnd = startTime + Number(len);
+      document.getElementById('qm-end').value = formatTimeInput(targetEnd);
+    }
+    renderMediaPreview();
+  });
+});
 
 // Question Modal
-function openQuestionModal(q = null) {
+function openQuestionModal(q = null, { youtubeQuick = false } = {}) {
   const pack = getSelectedPack();
   if (!pack) return;
   editingQuestionId = q?.id || null;
-  document.getElementById('q-modal-title').textContent = q ? 'Edit Question' : 'Add Question / Media Clip';
+  document.getElementById('q-modal-title').textContent = q
+    ? 'Edit Question'
+    : youtubeQuick
+      ? 'Add YouTube Audio Clip'
+      : 'Add Question / Media Clip';
+  document.getElementById('save-q-another').classList.toggle('hidden', Boolean(q));
 
   const isQB = pack.mode === 'quizbowl';
   const isBoard = pack.mode === 'jeopardy';
@@ -432,18 +577,19 @@ function openQuestionModal(q = null) {
   document.getElementById('qm-bonus-wrap').classList.toggle('hidden', !isQB);
   document.getElementById('qm-dd-row').classList.toggle('hidden', !isBoard);
 
-  document.getElementById('qm-cat').value = q?.category || pack.category || 'General Knowledge';
+  document.getElementById('qm-cat').value = q?.category || (youtubeQuick ? 'Music' : pack.category || 'General Knowledge');
   document.getElementById('qm-pts').value = q?.points ?? (isQB ? 10 : isBoard ? 200 : pack.settings?.tossupPoints ?? 100);
   document.getElementById('qm-diff').value = q?.difficulty || 'Medium';
   document.getElementById('qm-power').value = q?.powerPoints ?? pack.settings?.powerPoints ?? 15;
   document.getElementById('qm-neg').value = q?.negPoints ?? pack.settings?.negPoints ?? -5;
   document.getElementById('qm-dd').checked = Boolean(q?.dailyDouble);
-  document.getElementById('qm-prompt').value = q?.prompt || '';
+  document.getElementById('qm-prompt').value = q?.prompt || (youtubeQuick ? 'Listen to this clip and name the song and artist.' : '');
   document.getElementById('qm-clues').value = Array.isArray(q?.clueSegments) ? q.clueSegments.join('\n') : '';
   document.getElementById('qm-answer').value = q?.answer || '';
   document.getElementById('qm-notes').value = q?.acceptNotes || '';
   document.getElementById('qm-media-url').value = q?.media?.source === 'url' ? q.media.url : '';
   uploadStatus.classList.add('hidden');
+  hideYtMeta();
 
   // Bonus 3-part inputs
   document.getElementById('qm-bonus-leadin').value = q?.bonus?.leadin || '';
@@ -463,11 +609,24 @@ function openQuestionModal(q = null) {
     .join('');
 
   setDraftMedia(q?.media || null);
+  if (q?.media?.kind === 'youtube') {
+    selectMediaTab('url');
+    fetchYtMeta(q.media.url);
+  } else if (youtubeQuick || q?.media?.source === 'url') {
+    selectMediaTab('url');
+  } else {
+    selectMediaTab('upload');
+  }
+
   qModal.classList.remove('hidden');
+  if (youtubeQuick) {
+    setTimeout(() => mediaUrlInput.focus(), 40);
+  }
 }
 
 function closeQuestionModal() {
   qModal.classList.add('hidden');
+  hideYtMeta();
   if (studioPreviewPlayer) {
     studioPreviewPlayer.destroy();
     studioPreviewPlayer = null;
@@ -477,7 +636,7 @@ function closeQuestionModal() {
 document.getElementById('close-q-modal').addEventListener('click', closeQuestionModal);
 document.getElementById('cancel-q-modal').addEventListener('click', closeQuestionModal);
 
-document.getElementById('save-q-modal').addEventListener('click', async () => {
+async function saveQuestionFromModal({ addAnother = false } = {}) {
   const pack = getSelectedPack();
   if (!pack) return;
   const prompt = document.getElementById('qm-prompt').value.trim();
@@ -492,11 +651,12 @@ document.getElementById('save-q-modal').addEventListener('click', async () => {
 
   let mediaPayload = null;
   if (draftMedia) {
+    const { startTime, endTime } = readTrimValues();
     mediaPayload = {
       ...draftMedia,
       label: document.getElementById('qm-media-label').value.trim(),
-      startTime: Number(document.getElementById('qm-start').value) || 0,
-      endTime: document.getElementById('qm-end').value === '' ? null : Number(document.getElementById('qm-end').value),
+      startTime,
+      endTime,
       hideVideoInitially: document.getElementById('qm-blind-video').checked,
     };
   }
@@ -541,14 +701,264 @@ document.getElementById('save-q-modal').addEventListener('click', async () => {
         body: qPayload,
       });
       toast('Question updated!', 'success');
-    } else {
-      await api(`/api/packs/${encodeURIComponent(pack.id)}/questions`, {
-        method: 'POST',
-        body: qPayload,
-      });
-      toast('Question added!', 'success');
+      closeQuestionModal();
+      loadPacks(pack.id);
+      return;
     }
-    closeQuestionModal();
+
+    await api(`/api/packs/${encodeURIComponent(pack.id)}/questions`, {
+      method: 'POST',
+      body: qPayload,
+    });
+    toast(addAnother ? 'Saved! Paste the next YouTube clip.' : 'Question added!', 'success');
+    await loadPacks(pack.id);
+
+    if (addAnother) {
+      document.getElementById('qm-answer').value = '';
+      document.getElementById('qm-notes').value = '';
+      document.getElementById('qm-media-url').value = '';
+      document.getElementById('qm-clues').value = '';
+      setDraftMedia(null);
+      if (draftMedia === null && mediaPayload?.kind === 'youtube') {
+        selectMediaTab('url');
+      }
+      mediaUrlInput.focus();
+    } else {
+      closeQuestionModal();
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+document.getElementById('save-q-modal').addEventListener('click', () => saveQuestionFromModal({ addAnother: false }));
+document.getElementById('save-q-another').addEventListener('click', () => saveQuestionFromModal({ addAnother: true }));
+
+// Bulk Quick-Add YouTube Clips Modal
+const ytBulkModal = document.getElementById('yt-bulk-modal');
+const ytbRowsEl = document.getElementById('ytb-rows');
+const ytbStatusEl = document.getElementById('ytb-status');
+const ytbSaveBtn = document.getElementById('btn-ytb-save');
+
+function openBulkYtModal() {
+  const pack = getSelectedPack();
+  if (!pack) return;
+  bulkItems = [];
+  document.getElementById('ytb-cat').value = pack.category && pack.category !== 'General Knowledge' ? pack.category : 'Music';
+  document.getElementById('ytb-pts').value = pack.settings?.tossupPoints ?? 100;
+  document.getElementById('ytb-input').value = '';
+  ytbStatusEl.textContent = '';
+  ytbRowsEl.innerHTML = '';
+  ytbRowsEl.classList.add('hidden');
+  updateBulkSaveBtn();
+  ytBulkModal.classList.remove('hidden');
+  setTimeout(() => document.getElementById('ytb-input').focus(), 40);
+}
+
+function closeBulkYtModal() {
+  ytBulkModal.classList.add('hidden');
+}
+
+document.getElementById('close-yt-bulk').addEventListener('click', closeBulkYtModal);
+document.getElementById('cancel-yt-bulk').addEventListener('click', closeBulkYtModal);
+
+function updateBulkSaveBtn() {
+  const validCount = bulkItems.filter((it) => it.valid).length;
+  ytbSaveBtn.disabled = validCount === 0;
+  ytbSaveBtn.textContent = `Add ${validCount} Clip${validCount === 1 ? '' : 's'}`;
+}
+
+function parseBulkLine(rawLine, defaultLenSec) {
+  const parts = rawLine.split(/\s*\|\s*|\t+/).map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const rawUrl = parts[0];
+  const ytInfo = parseYouTubeUrlInfo(rawUrl);
+  if (!ytInfo) {
+    return { valid: false, rawLine, error: 'Not a recognized YouTube URL' };
+  }
+
+  let startTime = ytInfo.startTime ?? 0;
+  let endTime = ytInfo.endTime ?? null;
+  let answer = '';
+
+  const rest = parts.slice(1);
+  if (rest.length === 1) {
+    const rm = rest[0].match(/^([0-9hms.:]+)\s*[-–—]\s*([0-9hms.:]+)$/i);
+    if (rm && parseTimeInput(rm[1]) !== null && parseTimeInput(rm[2]) !== null) {
+      startTime = parseTimeInput(rm[1]);
+      endTime = parseTimeInput(rm[2]);
+    } else {
+      answer = rest[0];
+    }
+  } else if (rest.length >= 2) {
+    const rm = rest[0].match(/^([0-9hms.:]+)\s*[-–—]\s*([0-9hms.:]+)$/i);
+    if (rm && parseTimeInput(rm[1]) !== null && parseTimeInput(rm[2]) !== null) {
+      startTime = parseTimeInput(rm[1]);
+      endTime = parseTimeInput(rm[2]);
+      answer = rest.slice(1).join(' | ');
+    } else {
+      answer = rest.join(' | ');
+    }
+  }
+
+  if (endTime === null && defaultLenSec > 0) {
+    endTime = startTime + defaultLenSec;
+  }
+
+  return {
+    valid: true,
+    videoId: ytInfo.videoId,
+    url: ytInfo.canonicalUrl,
+    thumbnailUrl: `https://i.ytimg.com/vi/${ytInfo.videoId}/hqdefault.jpg`,
+    title: '',
+    answer,
+    startTime,
+    endTime,
+  };
+}
+
+function renderBulkRows() {
+  if (!bulkItems.length) {
+    ytbRowsEl.classList.add('hidden');
+    ytbRowsEl.innerHTML = '';
+    updateBulkSaveBtn();
+    return;
+  }
+  ytbRowsEl.classList.remove('hidden');
+  ytbRowsEl.innerHTML = bulkItems
+    .map((it, idx) => {
+      if (!it.valid) {
+        return `
+          <div class="yt-bulk-row invalid">
+            <span class="badge badge-red">INVALID</span>
+            <div class="text-xs" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.rawLine)} — ${escapeHtml(it.error)}</div>
+            <button type="button" class="btn btn-sm btn-ghost" data-ytb-rm="${idx}">✕</button>
+          </div>
+        `;
+      }
+      return `
+        <div class="yt-bulk-row">
+          <img class="yt-bulk-thumb" src="${escapeHtml(it.thumbnailUrl)}" alt="" />
+          <div class="col" style="gap:5px;min-width:0;">
+            <div class="text-xs muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.title || it.url)}</div>
+            <div class="yt-bulk-fields">
+              <input class="input" style="padding:6px 9px;font-size:0.82rem;" data-ytb-answer="${idx}" placeholder="Answer (song / movie)" value="${escapeHtml(it.answer)}" />
+              <input class="input mono" style="padding:6px 8px;font-size:0.8rem;" data-ytb-start="${idx}" placeholder="0:00" value="${escapeHtml(formatTimeInput(it.startTime) || '0:00')}" title="Start time" />
+              <input class="input mono" style="padding:6px 8px;font-size:0.8rem;" data-ytb-end="${idx}" placeholder="Full" value="${escapeHtml(it.endTime !== null ? formatTimeInput(it.endTime) : '')}" title="End time" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" data-ytb-rm="${idx}" title="Remove">✕</button>
+        </div>
+      `;
+    })
+    .join('');
+
+  ytbRowsEl.querySelectorAll('[data-ytb-rm]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      bulkItems.splice(Number(btn.dataset.ytbRm), 1);
+      renderBulkRows();
+    });
+  });
+  ytbRowsEl.querySelectorAll('[data-ytb-answer]').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      bulkItems[Number(inp.dataset.ytbAnswer)].answer = inp.value;
+    });
+  });
+  ytbRowsEl.querySelectorAll('[data-ytb-start]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const parsed = parseTimeInput(inp.value);
+      bulkItems[Number(inp.dataset.ytbStart)].startTime = parsed ?? 0;
+      inp.value = formatTimeInput(parsed ?? 0) || '0:00';
+    });
+  });
+  ytbRowsEl.querySelectorAll('[data-ytb-end]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const raw = inp.value.trim();
+      const parsed = raw === '' ? null : parseTimeInput(raw);
+      bulkItems[Number(inp.dataset.ytbEnd)].endTime = parsed;
+      inp.value = parsed !== null ? formatTimeInput(parsed) : '';
+    });
+  });
+
+  updateBulkSaveBtn();
+}
+
+document.getElementById('btn-ytb-parse').addEventListener('click', async () => {
+  const lines = document.getElementById('ytb-input').value
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return toast('Paste at least one YouTube URL first.', 'error');
+
+  const defaultLen = Number(document.getElementById('ytb-len').value) || 0;
+  const autoFill = document.getElementById('ytb-autofill-title').checked;
+  bulkItems = lines.map((l) => parseBulkLine(l, defaultLen)).filter(Boolean);
+  renderBulkRows();
+
+  const validItems = bulkItems.filter((it) => it.valid);
+  if (!validItems.length) {
+    ytbStatusEl.textContent = 'No valid YouTube URLs found.';
+    return;
+  }
+
+  ytbStatusEl.textContent = `Fetching titles for ${validItems.length} clip${validItems.length === 1 ? '' : 's'}…`;
+  await Promise.all(
+    validItems.map(async (it) => {
+      try {
+        const info = await api(`/api/youtube/oembed?url=${encodeURIComponent(it.url)}`);
+        if (info.title) {
+          it.title = info.title;
+          if (autoFill && !it.answer) it.answer = info.title;
+        }
+        if (info.thumbnailUrl) it.thumbnailUrl = info.thumbnailUrl;
+      } catch (_) {}
+    })
+  );
+  ytbStatusEl.textContent = `Ready — ${validItems.length} YouTube clip${validItems.length === 1 ? '' : 's'} loaded.`;
+  renderBulkRows();
+});
+
+ytbSaveBtn.addEventListener('click', async () => {
+  const pack = getSelectedPack();
+  if (!pack) return;
+  const validItems = bulkItems.filter((it) => it.valid);
+  if (!validItems.length) return;
+
+  const missingAnswer = validItems.findIndex((it) => !it.answer.trim());
+  if (missingAnswer !== -1) {
+    return toast('Every clip needs an answer before adding.', 'error');
+  }
+
+  const category = document.getElementById('ytb-cat').value.trim() || 'Music';
+  const points = Number(document.getElementById('ytb-pts').value) || 100;
+  const prompt = document.getElementById('ytb-prompt').value.trim() || 'Listen to this clip and name the song and artist.';
+  const hideVideoInitially = document.getElementById('ytb-blind').checked;
+
+  const questions = validItems.map((it) => ({
+    category,
+    difficulty: 'Medium',
+    points,
+    prompt,
+    answer: it.answer.trim(),
+    type: 'youtube',
+    media: {
+      kind: 'youtube',
+      source: 'url',
+      url: it.url,
+      label: it.title || it.answer.trim(),
+      startTime: Number(it.startTime) || 0,
+      endTime: it.endTime !== null && it.endTime !== '' ? Number(it.endTime) : null,
+      hideVideoInitially,
+    },
+  }));
+
+  try {
+    await api(`/api/packs/${encodeURIComponent(pack.id)}/questions/bulk`, {
+      method: 'POST',
+      body: { questions },
+    });
+    toast(`Added ${questions.length} YouTube clip${questions.length === 1 ? '' : 's'}!`, 'success');
+    closeBulkYtModal();
     loadPacks(pack.id);
   } catch (err) {
     toast(err.message, 'error');

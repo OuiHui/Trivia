@@ -55,12 +55,60 @@ export function formatTime(seconds) {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+// Accepts "83", "83.5", "1:23", "01:23.5", "1:02:03", "1m23s", etc.
+export function parseTimeInput(value) {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+
+  // Pure numeric seconds
+  if (/^\d+(\.\d+)?$/.test(raw)) {
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  // Colon format: mm:ss or hh:mm:ss
+  if (/^\d+(?::\d{1,2}){1,2}(?:\.\d+)?$/.test(raw)) {
+    const parts = raw.split(':').map(Number);
+    if (parts.some((p) => !Number.isFinite(p) || p < 0)) return null;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+
+  // YouTube h/m/s format: 1h2m3s, 2m15s, 45s
+  const hms = raw.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s?)?$/i);
+  if (hms && (hms[1] || hms[2] || hms[3])) {
+    const hours = Number(hms[1] || 0);
+    const mins = Number(hms[2] || 0);
+    const secs = Number(hms[3] || 0);
+    return hours * 3600 + mins * 60 + secs;
+  }
+
+  return null;
+}
+
+export function formatTimeInput(seconds) {
+  if (seconds === null || seconds === undefined || seconds === '') return '';
+  const n = Number(seconds);
+  if (!Number.isFinite(n) || n < 0) return '';
+  const rounded = Math.round(n * 10) / 10;
+  const whole = Math.floor(rounded);
+  const frac = Math.round((rounded - whole) * 10);
+  const hrs = Math.floor(whole / 3600);
+  const mins = Math.floor((whole % 3600) / 60);
+  const secs = whole % 60;
+  const secStr = `${String(secs).padStart(2, '0')}${frac ? `.${frac}` : ''}`;
+  if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${secStr}`;
+  return `${mins}:${secStr}`;
+}
+
 export function parseYouTubeId(url) {
   if (!url) return null;
   const raw = String(url).trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
   const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:music\.youtube\.com|youtube\.com|youtube-nocookie\.com)\/(?:watch\?v=|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
     /[?&]v=([a-zA-Z0-9_-]{11})/,
   ];
   for (const re of patterns) {
@@ -68,6 +116,38 @@ export function parseYouTubeId(url) {
     if (m && m[1]) return m[1];
   }
   return null;
+}
+
+export function parseYouTubeUrlInfo(url) {
+  const videoId = parseYouTubeId(url);
+  if (!videoId) return null;
+  let startTime = null;
+  let endTime = null;
+  try {
+    const raw = String(url).trim();
+    const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    const parsed = new URL(withProto);
+    const tParam = parsed.searchParams.get('t') || parsed.searchParams.get('start');
+    if (tParam) startTime = parseTimeInput(tParam);
+    if (startTime === null && parsed.hash) {
+      const hm = parsed.hash.match(/t=([^&]+)/i);
+      if (hm) startTime = parseTimeInput(hm[1]);
+    }
+    const endParam = parsed.searchParams.get('end');
+    if (endParam) endTime = parseTimeInput(endParam);
+  } catch (_err) {
+    // Fallback regex parsing if URL constructor rejects unusual input
+    const sm = String(url).match(/[?&#](?:t|start)=([0-9hms.:]+)/i);
+    if (sm) startTime = parseTimeInput(sm[1]);
+    const em = String(url).match(/[?&#]end=([0-9hms.:]+)/i);
+    if (em) endTime = parseTimeInput(em[1]);
+  }
+  return {
+    videoId,
+    canonicalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    startTime: startTime !== null && startTime >= 0 ? startTime : null,
+    endTime: endTime !== null && endTime >= 0 ? endTime : null,
+  };
 }
 
 export function detectUrlMediaKind(url) {
