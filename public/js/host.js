@@ -1,4 +1,4 @@
-import { api, escapeHtml, getQueryParam, mediaIcon, MODE_LABELS, teamMarkerHtml, toast } from './common.js';
+import { api, escapeHtml, getQueryParam, mediaIcon, MODE_LABELS, monitorServerStatus, teamMarkerHtml, toast } from './common.js';
 import { sfx } from './sfx.js';
 import { TriviaMediaPlayer } from './mediaPlayer.js';
 
@@ -11,6 +11,9 @@ let packs = [];
 let qrUrl = '';
 let hostPreviewPlayer = null;
 let lastPreviewMediaKey = '';
+let bootstrapped = false;
+let bootstrapping = false;
+let roomEnded = false;
 
 const hostQueueContainer = document.getElementById('host-queue-container');
 const buzzerJudgeSlot = document.getElementById('buzzer-judge-slot');
@@ -20,22 +23,40 @@ const hostTeamsList = document.getElementById('host-teams-list');
 const hostEvents = document.getElementById('host-events');
 const hostPackSelect = document.getElementById('host-pack-select');
 
+const endGameModal = document.getElementById('end-game-modal');
+const hostEndedModal = document.getElementById('host-ended-modal');
+
 async function bootstrap() {
-  packs = await api('/api/packs');
-  hostPackSelect.innerHTML = packs
-    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} (${MODE_LABELS[p.mode] || p.mode} · ${p.questions.length})</option>`)
-    .join('');
+  if (bootstrapping || roomEnded) return;
+  bootstrapping = true;
+  try {
+    packs = await api('/api/packs');
+    hostPackSelect.innerHTML = packs
+      .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} (${MODE_LABELS[p.mode] || p.mode} · ${p.questions.length})</option>`)
+      .join('');
 
-  if (!roomCode) {
-    // Auto-create a fresh room with the first pack for instant frictionless startup
-    const created = await api('/api/rooms', { method: 'POST', body: { packId: packs[0]?.id } });
-    roomCode = created.code;
-    hostToken = created.hostToken;
-    sessionStorage.setItem(`hostToken:${roomCode}`, hostToken);
-    history.replaceState({}, '', `/host?room=${encodeURIComponent(roomCode)}`);
+    if (!roomCode) {
+      // Auto-create a fresh room with the first pack for instant frictionless startup
+      const created = await api('/api/rooms', { method: 'POST', body: { packId: packs[0]?.id } });
+      roomCode = created.code;
+      hostToken = created.hostToken;
+      sessionStorage.setItem(`hostToken:${roomCode}`, hostToken);
+      history.replaceState({}, '', `/host?room=${encodeURIComponent(roomCode)}`);
+    }
+
+    bootstrapped = true;
+    attachHost();
+  } catch (err) {
+    hostMainCard.innerHTML = `
+      <div class="host-lobby-card" style="text-align:center;">
+        <div class="badge badge-amber" style="align-self:center;">Waiting for Server</div>
+        <p class="muted text-sm">${escapeHtml(err.message)}</p>
+      </div>
+    `;
+    toast(err.message, 'error');
+  } finally {
+    bootstrapping = false;
   }
-
-  attachHost();
 }
 
 function attachHost() {
@@ -77,6 +98,39 @@ socket.on('sfx', ({ name }) => {
   if (state?.settings?.soundEffects !== false) sfx.play(name);
 });
 
+socket.on('room:ended', (summary = {}) => {
+  roomEnded = true;
+  endGameModal.classList.add('hidden');
+  if (hostPreviewPlayer) {
+    hostPreviewPlayer.destroy();
+    hostPreviewPlayer = null;
+  }
+  const packTitle = summary.packTitle ? `“${summary.packTitle}”` : 'this game';
+  document.getElementById('host-ended-subtitle').textContent = `Room ${summary.code || roomCode} (${packTitle}) is closed. All players have been notified.`;
+  const teams = Array.isArray(summary.teams) ? summary.teams : [];
+  const standingsEl = document.getElementById('host-ended-standings');
+  standingsEl.innerHTML = teams.length
+    ? `
+      <div class="panel-title" style="margin-bottom:4px;">Final Standings</div>
+      ${teams
+        .map(
+          (t, idx) => `
+            <div class="row-between" style="padding:7px 11px;border-radius:4px;background:var(--surface-inset);border-left:4px solid ${escapeHtml(t.color)};font-size:0.88rem;">
+              <div class="row" style="gap:7px;min-width:0;">
+                <span class="muted mono text-xs">${idx + 1}.</span>
+                <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}</strong>
+              </div>
+              <span class="mono" style="font-weight:700;">${t.score}</span>
+            </div>
+          `
+        )
+        .join('')}
+    `
+    : `<div class="text-sm muted" style="text-align:center;">No teams joined this round.</div>`;
+  hostEndedModal.classList.remove('hidden');
+  sessionStorage.removeItem(`hostToken:${roomCode}`);
+});
+
 // Top bar actions
 document.getElementById('btn-copy-join').addEventListener('click', () => {
   const txt = qrUrl || `${window.location.origin}/play?room=${roomCode}`;
@@ -90,6 +144,29 @@ document.getElementById('btn-undo').addEventListener('click', () => {
   socket.emit('host:undo', {}, (res) => {
     if (res?.ok) toast(`Undid: ${res.description}`, 'info');
   });
+});
+
+// End game modal actions
+document.getElementById('btn-end-game').addEventListener('click', () => {
+  if (!state || roomEnded) return;
+  endGameModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-end-modal').addEventListener('click', () => {
+  endGameModal.classList.add('hidden');
+});
+document.getElementById('btn-end-show-podium').addEventListener('click', () => {
+  endGameModal.classList.add('hidden');
+  socket.emit('host:setPhase', { phase: 'podium' }, () => {
+    toast('Final podium is now live!', 'gold');
+  });
+});
+document.getElementById('btn-end-close-room').addEventListener('click', () => {
+  socket.emit('host:endGame', {}, (res) => {
+    if (!res?.ok) toast(res?.error || 'Could not end game', 'error');
+  });
+});
+document.getElementById('btn-host-new-room').addEventListener('click', () => {
+  window.location.href = '/host';
 });
 
 // Pack switcher
@@ -112,7 +189,15 @@ document.getElementById('btn-phase-podium').addEventListener('click', () => sock
 
 // Buzzer & Nav controls
 document.getElementById('btn-prev-q').addEventListener('click', () => socket.emit('host:prevQuestion'));
-document.getElementById('btn-next-q').addEventListener('click', () => socket.emit('host:nextQuestion', { autoArm: false }));
+document.getElementById('btn-next-q').addEventListener('click', () => {
+  if (state?.phase === 'podium') {
+    socket.emit('host:setPhase', { phase: 'lobby' });
+  } else if (state?.phase === 'lobby' && !state?.currentQuestion && state?.mode === 'jeopardy') {
+    socket.emit('host:setPhase', { phase: 'board' });
+  } else {
+    socket.emit('host:nextQuestion', { autoArm: false });
+  }
+});
 document.getElementById('btn-arm-toggle').addEventListener('click', () => {
   sfx.unlock();
   socket.emit('host:armBuzzers', { armed: !state?.buzzerArmed });
@@ -201,6 +286,7 @@ document.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (!state) return;
   if (e.code === 'Space') {
+    if (!state.currentQuestion || state.phase === 'lobby' || state.phase === 'board' || state.phase === 'podium') return;
     e.preventDefault();
     socket.emit('host:armBuzzers', { armed: !state.buzzerArmed });
   } else if (e.key.toLowerCase() === 'c' && state.activeBuzz) {
@@ -352,15 +438,119 @@ function renderMainCard() {
   }
 
   if (state.phase === 'board') {
-    hostMainCard.innerHTML = `<div class="muted" style="text-align:center;padding:28px 0;">Showing Jeopardy board on Stage. Click a tile on the left to open a clue!</div>`;
+    const board = state.board || [];
+    hostMainCard.innerHTML = `
+      <div class="host-lobby-card" style="padding:12px 6px;">
+        <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 style="font-size:1.35rem;font-weight:800;">Pick a Clue to Start the Round</h2>
+            <p class="muted text-sm mt-1">Showing the Jeopardy board on Stage. Click any dollar value below (or in the sidebar) to open that clue.</p>
+          </div>
+          <button id="btn-board-lobby" class="btn btn-sm btn-outline">Show Lobby / QR</button>
+        </div>
+        ${board.length
+          ? `<div class="host-board-mini" style="--cols:${board.length};gap:6px;">
+              ${board.map((col) => `<div class="cat" style="padding:8px 4px;font-size:0.72rem;">${escapeHtml(col.category)}</div>`).join('')}
+              ${Array.from({ length: Math.max(...board.map((c) => c.clues.length), 0) })
+                .map((_, rowIdx) =>
+                  board
+                    .map((col) => {
+                      const clue = col.clues[rowIdx];
+                      if (!clue) return `<div></div>`;
+                      return `<button type="button" class="${clue.answered ? 'done' : ''}" style="padding:14px 4px;font-size:0.95rem;" data-center-qid="${escapeHtml(clue.id)}" title="${clue.dailyDouble ? 'Daily Double!' : ''}">${clue.dailyDouble ? '★ ' : ''}${clue.hasMedia ? mediaIcon(clue.mediaKind) + ' ' : ''}${clue.points}</button>`;
+                    })
+                    .join('')
+                )
+                .join('')}
+            </div>`
+          : `<div class="muted text-sm" style="text-align:center;padding:20px 0;">No clues in this pack yet.</div>`}
+      </div>
+    `;
+    document.getElementById('btn-board-lobby')?.addEventListener('click', () => socket.emit('host:setPhase', { phase: 'lobby' }));
+    hostMainCard.querySelectorAll('[data-center-qid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        socket.emit('host:selectQuestion', { questionId: btn.dataset.centerQid, autoArm: false });
+      });
+    });
     return;
   }
   if (state.phase === 'podium') {
-    hostMainCard.innerHTML = `<div style="text-align:center;padding:28px 0;"><h3>Champions Podium is live on Stage.</h3><p class="muted text-sm mt-1">Switch packs or return to Lobby to start another round.</p></div>`;
+    hostMainCard.innerHTML = `
+      <div class="host-lobby-card" style="text-align:center;align-items:center;">
+        <div class="badge badge-gold">Final Standings Live</div>
+        <h2 style="font-size:1.6rem;font-weight:800;">Champions Podium is on Stage</h2>
+        <p class="muted text-sm" style="max-width:440px;">Players have been notified that the game is finished. Play another pack, return to the lobby, or close the room.</p>
+        <div class="row-wrap" style="justify-content:center;gap:8px;">
+          <button id="btn-podium-lobby" class="btn btn-outline">Back to Lobby</button>
+          <button id="btn-podium-restart" class="btn btn-cyan">Play Again (Zero Scores)</button>
+          <button id="btn-podium-end" class="btn btn-red">End &amp; Close Room</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('btn-podium-lobby')?.addEventListener('click', () => socket.emit('host:setPhase', { phase: 'lobby' }));
+    document.getElementById('btn-podium-restart')?.addEventListener('click', () => {
+      if (!confirm('Restart this pack and reset all team scores to 0?')) return;
+      socket.emit('host:loadPack', { packId: state.packMeta?.id || hostPackSelect.value, keepScores: false });
+    });
+    document.getElementById('btn-podium-end')?.addEventListener('click', () => {
+      socket.emit('host:endGame', {}, (res) => {
+        if (!res?.ok) toast(res?.error || 'Could not end game', 'error');
+      });
+    });
     return;
   }
   if (!q) {
-    hostMainCard.innerHTML = `<div class="muted text-sm" style="text-align:center;padding:28px 0;">Showing the <strong>Lobby &amp; QR Code</strong> on Stage. When teams have joined, click <strong>Next Question</strong>.</div>`;
+    const teamCount = state.teams?.length || 0;
+    const playerCount = state.connectedPlayersCount || 0;
+    const qCount = state.packMeta?.questionCount || 0;
+    const isJeopardy = state.mode === 'jeopardy';
+    const joinText = qrUrl || `${window.location.origin}/play?room=${state.code}`;
+    hostMainCard.innerHTML = `
+      <div class="host-lobby-card">
+        <div class="host-lobby-header">
+          <div class="row-wrap" style="gap:8px;">
+            <span class="badge badge-gold">Step 1–3 · Lobby Open</span>
+            <span class="badge badge-green">${teamCount} team${teamCount === 1 ? '' : 's'} · ${playerCount} online</span>
+          </div>
+          <h2>Ready to start “${escapeHtml(state.packMeta?.title || 'Trivia Night')}”?</h2>
+          <p class="muted text-sm">${escapeHtml(MODE_LABELS[state.mode] || state.mode)} · ${qCount} question${qCount === 1 ? '' : 's'}. Players see the lobby screen until you start.</p>
+        </div>
+        <ol class="host-start-steps">
+          <li class="host-start-step">
+            <span class="host-start-num">Step 1 · Join</span>
+            <strong>Invite players</strong>
+            <span>Share room code <strong class="mono">${escapeHtml(state.code)}</strong> or the QR code on the left.<br /><span class="mono text-xs muted">${escapeHtml(joinText)}</span></span>
+          </li>
+          <li class="host-start-step">
+            <span class="host-start-num">Step 2 · Optional</span>
+            <strong>Open Stage Screen</strong>
+            <span>Put the TV/projector view on a second screen so everyone sees clues &amp; standings.</span>
+          </li>
+          <li class="host-start-step">
+            <span class="host-start-num">Step 3 · Begin</span>
+            <strong>${isJeopardy ? 'Open the board' : 'Start Question 1'}</strong>
+            <span>${isJeopardy ? 'Click below to show the category board, then pick any clue.' : 'Press Start Game below to put Question 1 on stage, then open buzzers.'}</span>
+          </li>
+        </ol>
+        <div class="host-start-cta">
+          <div class="row-wrap" style="gap:8px;">
+            <button id="btn-lobby-start" class="btn btn-gold btn-lg" ${qCount === 0 ? 'disabled' : ''}>
+              ${isJeopardy ? 'Show Board & Start' : 'Start Game (Question 1)'}
+            </button>
+            <a href="/stage?room=${encodeURIComponent(state.code)}" target="_blank" class="btn btn-violet">Open Stage Screen</a>
+          </div>
+          <span class="text-xs muted">Or press <span class="badge mono">N</span> to start</span>
+        </div>
+      </div>
+    `;
+    document.getElementById('btn-lobby-start')?.addEventListener('click', () => {
+      sfx.unlock();
+      if (isJeopardy) {
+        socket.emit('host:setPhase', { phase: 'board' });
+      } else {
+        socket.emit('host:nextQuestion', { autoArm: false });
+      }
+    });
     return;
   }
 
@@ -556,6 +746,38 @@ function render() {
   }
 
   const q = state.currentQuestion;
+  const hasActiveQ = Boolean(q && (state.phase === 'question' || state.phase === 'bonus' || state.phase === 'reveal'));
+  const isLobby = state.phase === 'lobby' && !q;
+  const isLastQ = Boolean(q && state.mode !== 'jeopardy' && q.index + 1 >= q.total);
+
+  const prevBtn = document.getElementById('btn-prev-q');
+  const nextBtn = document.getElementById('btn-next-q');
+  prevBtn.disabled = !hasActiveQ || (q && q.index <= 0);
+  if (isLobby) {
+    nextBtn.textContent = state.mode === 'jeopardy' ? 'Show Board →' : 'Start Game →';
+    nextBtn.className = 'btn btn-sm btn-green';
+    nextBtn.disabled = (state.packMeta?.questionCount || 0) === 0;
+  } else if (state.phase === 'podium') {
+    nextBtn.textContent = 'Back to Lobby';
+    nextBtn.className = 'btn btn-sm btn-outline';
+    nextBtn.disabled = false;
+  } else if (isLastQ) {
+    nextBtn.textContent = 'Finish → Podium';
+    nextBtn.className = 'btn btn-sm btn-violet';
+    nextBtn.disabled = false;
+  } else {
+    nextBtn.textContent = state.mode === 'jeopardy' ? 'Back to Board' : 'Next Question';
+    nextBtn.className = 'btn btn-sm btn-gold';
+    nextBtn.disabled = false;
+  }
+
+  document.getElementById('btn-arm-toggle').disabled = !hasActiveQ;
+  document.getElementById('btn-reset-buzzers').disabled = !hasActiveQ;
+  document.getElementById('btn-dead-q').disabled = !hasActiveQ;
+  document.getElementById('btn-timer-start').disabled = !hasActiveQ;
+  document.getElementById('btn-timer-pause').disabled = !hasActiveQ;
+  document.getElementById('btn-timer-reset').disabled = !hasActiveQ;
+
   document.getElementById('ctrl-cat').textContent = q ? q.category : state.phase.toUpperCase();
   document.getElementById('ctrl-pts').textContent = q ? `${q.points} PTS` : `${state.answeredCount} done`;
   document.getElementById('ctrl-buzz-state').textContent = state.activeBuzz
@@ -584,4 +806,15 @@ function render() {
     .join('');
 }
 
-bootstrap().catch((err) => toast(err.message, 'error'));
+monitorServerStatus({
+  socket,
+  onReady: () => {
+    if (!bootstrapped && !roomEnded) {
+      bootstrap();
+    } else if (roomCode && !roomEnded && socket.connected && !state) {
+      attachHost();
+    }
+  },
+});
+
+bootstrap();

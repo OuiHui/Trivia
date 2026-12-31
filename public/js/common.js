@@ -200,9 +200,198 @@ export async function api(url, options = {}) {
   const isJson = (res.headers.get('content-type') || '').includes('application/json');
   const data = isJson ? await res.json() : await res.text();
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+    if (isJson && data?.error) throw new Error(data.error);
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error('Server is waking up on Render. Please wait a moment and try again.');
+    }
+    throw new Error(`Request failed (${res.status})`);
   }
   return data;
+}
+
+export function monitorServerStatus({ socket = null, onReady = null, onOffline = null } = {}) {
+  const GRACE_MS = 900;
+  const CHECK_TIMEOUT_MS = 4000;
+  const POLL_MS = 3000;
+
+  let banner = null;
+  let msgEl = null;
+  let metaEl = null;
+  let retryBtn = null;
+
+  let status = 'checking'; // 'checking' | 'offline' | 'online'
+  let wasVisible = false;
+  let downSince = null;
+  let inFlight = false;
+  let pollTimer = null;
+  let elapsedTimer = null;
+  let hideTimer = null;
+  let graceTimer = null;
+  let isReadyNotified = true;
+
+  function ensureBanner() {
+    if (banner) return;
+    banner = document.createElement('div');
+    banner.id = 'server-status-banner';
+    banner.className = 'server-status-banner hidden';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    banner.innerHTML = `
+      <div class="server-status-inner">
+        <div class="server-status-copy">
+          <span class="server-status-dot" aria-hidden="true"></span>
+          <span class="server-status-msg">Waking up server…</span>
+          <span class="server-status-meta mono"></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline server-status-retry">Retry</button>
+      </div>
+    `;
+    document.body.prepend(banner);
+    msgEl = banner.querySelector('.server-status-msg');
+    metaEl = banner.querySelector('.server-status-meta');
+    retryBtn = banner.querySelector('.server-status-retry');
+    retryBtn.addEventListener('click', () => {
+      checkHealth({ manual: true });
+    });
+  }
+
+  function updateElapsed() {
+    if (!metaEl || !downSince || status === 'online') return;
+    const secs = Math.max(1, Math.floor((Date.now() - downSince) / 1000));
+    metaEl.textContent = `${secs}s elapsed · retrying automatically`;
+  }
+
+  function showState(nextStatus, message) {
+    ensureBanner();
+    clearTimeout(hideTimer);
+    status = nextStatus;
+    banner.classList.remove('hidden', 'is-online', 'is-offline', 'is-checking');
+
+    if (nextStatus === 'online') {
+      banner.classList.add('is-online');
+      msgEl.textContent = message || 'Server is online!';
+      metaEl.textContent = '';
+      retryBtn.classList.add('hidden');
+      clearInterval(elapsedTimer);
+      elapsedTimer = null;
+      downSince = null;
+      hideTimer = setTimeout(() => {
+        banner?.classList.add('hidden');
+        wasVisible = false;
+      }, 2400);
+      return;
+    }
+
+    wasVisible = true;
+    if (!downSince) downSince = Date.now();
+    retryBtn.classList.remove('hidden');
+    if (nextStatus === 'offline') {
+      banner.classList.add('is-offline');
+      msgEl.textContent = message || 'Render server isn’t up yet — waiting for it to spin up…';
+    } else {
+      banner.classList.add('is-checking');
+      msgEl.textContent = message || 'Waking up server — Render may take up to a minute…';
+    }
+    updateElapsed();
+    if (!elapsedTimer) {
+      elapsedTimer = setInterval(updateElapsed, 1000);
+    }
+  }
+
+  function schedulePoll() {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => checkHealth(), POLL_MS);
+  }
+
+  async function checkHealth({ manual = false } = {}) {
+    if (inFlight) return;
+    inFlight = true;
+    if (retryBtn) retryBtn.disabled = true;
+
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
+
+    try {
+      const res = await fetch('/healthz', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json().catch(() => null);
+      if (!data || data.ok !== true) throw new Error('Health check did not return ok');
+
+      clearTimeout(graceTimer);
+      graceTimer = null;
+      clearTimeout(pollTimer);
+      pollTimer = null;
+
+      const cameBack = !isReadyNotified || wasVisible;
+      isReadyNotified = true;
+      status = 'online';
+
+      if (wasVisible) {
+        showState('online', 'Server is back online!');
+      }
+      if (cameBack && typeof onReady === 'function') {
+        onReady();
+      }
+    } catch (_err) {
+      clearTimeout(graceTimer);
+      graceTimer = null;
+      const firstDrop = isReadyNotified;
+      isReadyNotified = false;
+      showState(
+        'offline',
+        manual
+          ? 'Still waiting for Render server to respond…'
+          : 'Render server isn’t up yet — waiting for it to spin up…'
+      );
+      if (firstDrop && typeof onOffline === 'function') {
+        onOffline();
+      }
+      schedulePoll();
+    } finally {
+      clearTimeout(abortTimer);
+      inFlight = false;
+      if (retryBtn) retryBtn.disabled = false;
+    }
+  }
+
+  // Show the banner only if the initial health check takes longer than GRACE_MS
+  graceTimer = setTimeout(() => {
+    if (status !== 'online') {
+      isReadyNotified = false;
+      showState('checking', 'Waking up server — Render may take up to a minute…');
+      if (typeof onOffline === 'function') onOffline();
+    }
+  }, GRACE_MS);
+
+  checkHealth();
+
+  if (socket) {
+    socket.on('connect_error', () => {
+      if (!pollTimer) checkHealth();
+    });
+    socket.on('disconnect', (reason) => {
+      // Ignore intentional client disconnects
+      if (reason === 'io client disconnect') return;
+      if (!pollTimer) checkHealth();
+    });
+    socket.on('connect', () => {
+      if (wasVisible) checkHealth();
+    });
+  }
+
+  return {
+    checkNow: () => checkHealth({ manual: true }),
+    isOnline: () => status === 'online',
+    destroy: () => {
+      clearTimeout(graceTimer);
+      clearTimeout(pollTimer);
+      clearTimeout(hideTimer);
+      clearInterval(elapsedTimer);
+    },
+  };
 }
 
 export function mediaIcon(kind) {

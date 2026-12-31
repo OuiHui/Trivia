@@ -1,4 +1,4 @@
-import { api, escapeHtml, getQueryParam, TEAM_PALETTE, teamMarkerHtml, toast } from './common.js';
+import { api, escapeHtml, getQueryParam, monitorServerStatus, TEAM_PALETTE, teamMarkerHtml, toast } from './common.js';
 import { sfx } from './sfx.js';
 
 const socket = io();
@@ -18,10 +18,13 @@ let selectedTeamId = null;
 let selectedPalette = TEAM_PALETTE[0];
 let timerInterval = null;
 let lastBuzzStateKey = '';
+let lastPhase = null;
+let serverOnline = true;
 
 // DOM refs
 const joinScreen = document.getElementById('join-screen');
 const buzzerScreen = document.getElementById('buzzer-screen');
+const endedScreen = document.getElementById('ended-screen');
 const inputRoom = document.getElementById('input-room');
 const inputName = document.getElementById('input-name');
 const inputNewTeam = document.getElementById('input-new-team');
@@ -129,6 +132,75 @@ function clearJoinError() {
   joinError.classList.add('hidden');
 }
 
+function clearSession({ clearRoomInput = false } = {}) {
+  saved = {};
+  myPlayerId = null;
+  currentRoomCode = '';
+  selectedTeamId = null;
+  state = null;
+  lastPhase = null;
+  lastBuzzStateKey = '';
+  localStorage.removeItem(STORAGE_KEY);
+  if (clearRoomInput) {
+    inputRoom.value = '';
+    inputNewTeam.value = '';
+    existingTeamsWrap.classList.add('hidden');
+  }
+  if (window.location.search) {
+    history.replaceState({}, '', '/play');
+  }
+}
+
+function showJoinScreen({ message = '', type = 'info' } = {}) {
+  teamModal.classList.add('hidden');
+  buzzerScreen.classList.add('hidden');
+  endedScreen.classList.add('hidden');
+  joinScreen.classList.remove('hidden');
+  if (message) {
+    if (type === 'error') showJoinError(message);
+    toast(message, type, 3200);
+  }
+}
+
+function showEndedScreen(summary = {}) {
+  const prevTeamId = findMyTeam().team?.id || null;
+  teamModal.classList.add('hidden');
+  joinScreen.classList.add('hidden');
+  buzzerScreen.classList.add('hidden');
+  endedScreen.classList.remove('hidden');
+
+  const packTitle = summary.packTitle ? `“${summary.packTitle}”` : 'the game';
+  document.getElementById('ended-title').textContent = 'Game Ended';
+  document.getElementById('ended-subtitle').textContent = `The host has ended ${packTitle}.`;
+
+  const teams = Array.isArray(summary.teams) ? summary.teams : [];
+  const standingsEl = document.getElementById('ended-standings');
+  if (teams.length > 0) {
+    standingsEl.innerHTML = `
+      <div class="panel-title" style="margin-bottom:4px;">Final Standings</div>
+      ${teams
+        .map(
+          (t, idx) => `
+            <div class="mini-score-row" style="--team-color:${escapeHtml(t.color)};${prevTeamId === t.id ? 'border:1px solid var(--gold-bright);background:var(--gold-soft);' : ''}">
+              <div class="row" style="gap:7px;min-width:0;">
+                <span class="muted mono text-xs">${idx + 1}.</span>
+                <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.name)}${prevTeamId === t.id ? ' (You)' : ''}</strong>
+              </div>
+              <span class="mono" style="font-weight:700;">${t.score}</span>
+            </div>
+          `
+        )
+        .join('')}
+    `;
+  } else {
+    standingsEl.innerHTML = '';
+  }
+
+  clearSession({ clearRoomInput: true });
+  toast('The host ended the game.', 'gold', 4500);
+  if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+}
+
 function joinRoom({ auto = false } = {}) {
   const roomCode = inputRoom.value.trim().toUpperCase();
   const name = inputName.value.trim();
@@ -159,19 +231,32 @@ function joinRoom({ auto = false } = {}) {
       teamEmoji: selectedPalette.emoji,
     },
     (res) => {
-      btnJoin.disabled = false;
-      btnJoin.textContent = 'Join Competition';
+      btnJoin.disabled = !serverOnline;
+      btnJoin.textContent = serverOnline ? 'Join Competition' : 'Waiting for server…';
       if (!res?.ok) {
-        if (!auto) showJoinError(res?.error || 'Could not join room.');
+        if (auto) {
+          const wasInGame = !buzzerScreen.classList.contains('hidden');
+          clearSession({ clearRoomInput: false });
+          if (wasInGame) {
+            showJoinScreen({
+              message: 'This game has ended or is no longer available.',
+              type: 'error',
+            });
+          }
+        } else {
+          showJoinError(res?.error || 'Could not join room.');
+        }
         return;
       }
       myPlayerId = res.playerId;
       currentRoomCode = roomCode;
+      lastPhase = res.state?.phase || null;
       saved = { playerId: myPlayerId, roomCode, name };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
       state = res.state;
       sfx.unlock();
       joinScreen.classList.add('hidden');
+      endedScreen.classList.add('hidden');
       buzzerScreen.classList.remove('hidden');
       render();
     }
@@ -181,6 +266,26 @@ function joinRoom({ auto = false } = {}) {
 btnJoin.addEventListener('click', () => joinRoom());
 inputName.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
 inputNewTeam.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+
+document.getElementById('btn-leave-game').addEventListener('click', () => {
+  if (!confirm('Leave this game?')) return;
+  const finishLeave = () => {
+    clearSession({ clearRoomInput: true });
+    clearJoinError();
+    showJoinScreen({ message: 'You left the game.', type: 'info' });
+  };
+  if (socket.connected) {
+    socket.emit('player:leave', {}, finishLeave);
+  } else {
+    finishLeave();
+  }
+});
+
+document.getElementById('btn-ended-join-new').addEventListener('click', () => {
+  clearJoinError();
+  showJoinScreen();
+  inputRoom.focus();
+});
 
 // Auto-reconnect if URL matches saved session
 socket.on('connect', () => {
@@ -199,6 +304,39 @@ socket.on('disconnect', () => {
 socket.on('state', (nextState) => {
   state = nextState;
   render();
+});
+
+socket.on('room:ended', (summary) => {
+  showEndedScreen(summary);
+});
+
+socket.on('player:kicked', ({ reason } = {}) => {
+  clearSession({ clearRoomInput: false });
+  showJoinScreen({
+    message: reason || 'You were removed from the game by the host.',
+    type: 'error',
+  });
+});
+
+monitorServerStatus({
+  socket,
+  onOffline: () => {
+    serverOnline = false;
+    if (btnJoin) {
+      btnJoin.disabled = true;
+      btnJoin.textContent = 'Waiting for server…';
+    }
+  },
+  onReady: () => {
+    serverOnline = true;
+    if (btnJoin) {
+      btnJoin.disabled = false;
+      btnJoin.textContent = 'Join Competition';
+    }
+    if (!joinScreen.classList.contains('hidden') && inputRoom.value.trim().length === 4) {
+      previewRoomTeams(inputRoom.value);
+    }
+  },
 });
 
 // Buzz button click + spacebar support
@@ -351,6 +489,27 @@ function render() {
   } else {
     ansCard.classList.add('hidden');
   }
+
+  // Podium / game finished banner + notification toast
+  const podiumBanner = document.getElementById('phone-podium-banner');
+  if (state.phase === 'podium') {
+    const rankIdx = team ? (state.teams || []).findIndex((t) => t.id === team.id) : -1;
+    const rankLabel = rankIdx === 0 ? '1st place' : rankIdx === 1 ? '2nd place' : rankIdx === 2 ? '3rd place' : rankIdx > 2 ? `#${rankIdx + 1}` : null;
+    document.getElementById('phone-podium-title').textContent = rankLabel
+      ? `You finished in ${rankLabel}!`
+      : 'Final standings are live!';
+    document.getElementById('phone-podium-sub').textContent = team
+      ? `${team.name} · ${team.score} pts`
+      : 'Watch the stage screen for the podium.';
+    podiumBanner.classList.remove('hidden');
+    if (lastPhase && lastPhase !== 'podium') {
+      toast('Game over! Final standings are live.', 'gold', 4000);
+      if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+    }
+  } else {
+    podiumBanner.classList.add('hidden');
+  }
+  lastPhase = state.phase;
 
   // Determine Buzzer State
   const isTeamLockedOut = team && state.settings.lockoutMode === 'team' && (state.lockedTeamIds || []).includes(team.id);

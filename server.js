@@ -422,6 +422,24 @@ io.on('connection', (socket) => {
     cb?.({ ok: true });
   });
 
+  socket.on('player:leave', (_payload, cb) => {
+    const room = boundRoomCode ? rooms.getRoom(boundRoomCode) : null;
+    const leavingRoomCode = boundRoomCode;
+    const leavingPlayerId = boundPlayerId;
+    if (leavingRoomCode && boundRole) {
+      socket.leave(`room:${leavingRoomCode}:${boundRole}`);
+    }
+    boundRoomCode = null;
+    boundRole = null;
+    boundPlayerId = null;
+
+    if (room && leavingPlayerId) {
+      room.removePlayer(leavingPlayerId, 'left');
+      emitRoomState(room);
+    }
+    cb?.({ ok: true });
+  });
+
   // THE BUZZER!
   socket.on('player:buzz', (_payload, cb) => {
     const room = boundRoomCode ? rooms.getRoom(boundRoomCode) : null;
@@ -648,9 +666,33 @@ io.on('connection', (socket) => {
   socket.on('host:kickPlayer', ({ playerId }, cb) => {
     const room = requireHost(cb);
     if (!room) return;
-    room.removePlayer(playerId);
+    const removed = room.removePlayer(playerId, 'removed');
+    if (removed?.socketId) {
+      io.to(removed.socketId).emit('player:kicked', {
+        roomCode: room.code,
+        reason: 'You were removed from the game by the host.',
+      });
+    }
     emitRoomState(room);
     cb?.({ ok: true });
+  });
+
+  socket.on('host:endGame', (_p, cb) => {
+    const room = requireHost(cb);
+    if (!room) return;
+    const summary = {
+      code: room.code,
+      packTitle: room.pack?.title || 'Trivia Game',
+      mode: room.mode,
+      teams: room.getTeamsSorted(),
+      endedBy: 'host',
+      at: Date.now(),
+    };
+    io.to(`room:${room.code}:player`).emit('room:ended', summary);
+    io.to(`room:${room.code}:stage`).emit('room:ended', summary);
+    io.to(`room:${room.code}:host`).emit('room:ended', summary);
+    rooms.deleteRoom(room.code);
+    cb?.({ ok: true, summary });
   });
 
   socket.on('host:undo', (_p, cb) => {

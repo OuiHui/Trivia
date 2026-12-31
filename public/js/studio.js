@@ -1,4 +1,4 @@
-import { api, CATEGORIES, detectUrlMediaKind, escapeHtml, formatBytes, formatTime, formatTimeInput, mediaIcon, MODE_LABELS, parseTimeInput, parseYouTubeId, parseYouTubeUrlInfo, toast } from './common.js';
+import { api, CATEGORIES, detectUrlMediaKind, escapeHtml, formatBytes, formatTime, formatTimeInput, mediaIcon, MODE_LABELS, monitorServerStatus, parseTimeInput, parseYouTubeId, parseYouTubeUrlInfo, toast } from './common.js';
 import { TriviaMediaPlayer } from './mediaPlayer.js';
 
 let packs = [];
@@ -965,4 +965,20 @@ ytbSaveBtn.addEventListener('click', async () => {
   }
 });
 
-loadPacks().catch((err) => toast(err.message, 'error'));
+let studioLoaded = false;
+async function initStudio() {
+  try {
+    await loadPacks();
+    studioLoaded = true;
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+monitorServerStatus({
+  onReady: () => {
+    if (!studioLoaded) initStudio();
+  },
+});
+
+initStudio();

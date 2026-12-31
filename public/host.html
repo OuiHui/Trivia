@@ -24,6 +24,7 @@
       <a id="btn-open-stage" href="/stage" target="_blank" class="btn btn-sm btn-violet">Open Stage Screen</a>
       <a href="/studio" target="_blank" class="btn btn-sm btn-ghost">Studio</a>
       <button id="btn-undo" class="btn btn-sm btn-outline" disabled>Undo</button>
+      <button id="btn-end-game" class="btn btn-sm btn-outline" style="color:#f2968a;border-color:#6e3129;">End Game</button>
     </nav>
   </header>
 
@@ -105,7 +106,7 @@
 
         <div id="host-main-card" class="host-question-box">
           <div class="muted text-sm" style="text-align:center;padding:24px 0;">
-            Click <strong>Next Question</strong> or select a question on the left to start.
+            Loading room…
           </div>
         </div>
 
@@ -194,6 +195,35 @@
       </section>
     </aside>
   </main>
+
+  <!-- End Game Modal -->
+  <div id="end-game-modal" class="modal-backdrop hidden">
+    <div class="modal-card col" style="gap:14px;max-width:460px;">
+      <div class="row-between">
+        <h3>End Game?</h3>
+        <button id="btn-close-end-modal" class="btn btn-sm btn-ghost">Cancel</button>
+      </div>
+      <p class="text-sm muted">Choose whether to show the final podium while keeping the room open, or close the room and notify all players that the game has ended.</p>
+      <div class="col" style="gap:8px;">
+        <button id="btn-end-show-podium" class="btn btn-violet btn-lg" style="width:100%;">Show Final Podium (Keep Room Open)</button>
+        <button id="btn-end-close-room" class="btn btn-red btn-lg" style="width:100%;">End &amp; Close Room (Notify Players)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Ended Summary Modal -->
+  <div id="host-ended-modal" class="modal-backdrop hidden">
+    <div class="modal-card ended-card" style="max-width:460px;">
+      <div class="badge badge-gold" style="align-self:center;">Room Closed</div>
+      <h2 style="font-size:1.6rem;font-weight:800;">Game Ended</h2>
+      <p id="host-ended-subtitle" class="text-sm muted">All players have been notified that the game ended.</p>
+      <div id="host-ended-standings" class="ended-standings"></div>
+      <div class="col" style="gap:8px;margin-top:6px;">
+        <button id="btn-host-new-room" class="btn btn-gold btn-lg" style="width:100%;">Start New Room</button>
+        <a href="/" class="btn btn-outline" style="width:100%;">Back to Hub</a>
+      </div>
+    </div>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script type="module" src="/js/host.js"></script>

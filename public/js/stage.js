@@ -1,4 +1,4 @@
-import { api, escapeHtml, getQueryParam, MODE_LABELS, teamMarkerHtml, toast } from './common.js';
+import { api, escapeHtml, getQueryParam, MODE_LABELS, monitorServerStatus, teamMarkerHtml, toast } from './common.js';
 import { sfx } from './sfx.js';
 import { TriviaMediaPlayer } from './mediaPlayer.js';
 
@@ -13,6 +13,7 @@ let state = null;
 let qrData = null;
 let activeMediaPlayer = null;
 let currentRenderPhaseKey = '';
+let roomEnded = false;
 
 enableAudioBtn.addEventListener('click', () => {
   sfx.unlock();
@@ -88,6 +89,51 @@ socket.on('sfx', ({ name }) => {
   if (state?.settings?.soundEffects !== false) {
     sfx.play(name);
   }
+});
+
+socket.on('room:ended', (summary = {}) => {
+  roomEnded = true;
+  destroyMedia();
+  stageTimerEl.classList.add('hidden');
+  const teams = Array.isArray(summary.teams) ? summary.teams : [];
+  const packTitle = summary.packTitle ? `“${summary.packTitle}”` : 'Trivia Night';
+  stageMain.innerHTML = `
+    <div style="text-align:center;" class="col">
+      <div class="stage-pack-tag" style="margin:0 auto;">Game Ended by Host</div>
+      <h1 style="font-size:clamp(2.3rem,4.6vw,3.6rem);font-weight:800;margin-top:8px;color:#f3eee4;">Thanks for Playing ${escapeHtml(packTitle)}!</h1>
+      <p style="font-size:1.1rem;color:#c9c1b2;margin-top:6px;">This room has been closed by the host.</p>
+      ${teams.length
+        ? `<div class="podium-grid">
+            ${teams
+              .slice(0, 3)
+              .map(
+                (t, idx) => `
+                  <div class="podium-step rank-${idx + 1}" style="--team-color:${escapeHtml(t.color)};">
+                    <div class="mono" style="font-size:0.85rem;font-weight:700;letter-spacing:0.12em;color:#e0aa3a;">${idx === 0 ? '1ST PLACE' : idx === 1 ? '2ND PLACE' : '3RD PLACE'}</div>
+                    <h2 style="font-size:1.5rem;font-weight:800;color:#f3eee4;">${escapeHtml(t.name)}</h2>
+                    <div style="font-family:var(--font-display);font-size:2.6rem;font-weight:800;color:#e0aa3a;">${t.score}</div>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>`
+        : ''}
+      <div style="margin-top:18px;">
+        <a href="/" class="btn btn-gold btn-lg">Back to Home</a>
+      </div>
+    </div>
+  `;
+  toast('The host ended the game.', 'gold', 4500);
+});
+
+monitorServerStatus({
+  socket,
+  onReady: () => {
+    if (!state && !roomEnded) {
+      if (roomCode.length === 4) attachRoom(roomCode);
+      else showRoomPicker();
+    }
+  },
 });
 
 function updateTimerUI() {

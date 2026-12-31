@@ -100,20 +100,26 @@
   </main>
 
   <script type="module">
-    import { api, escapeHtml, MODE_LABELS, toast } from '/js/common.js';
+    import { api, escapeHtml, MODE_LABELS, monitorServerStatus, toast } from '/js/common.js';
 
     const packSelect = document.getElementById('quick-pack-select');
     const launchBtn = document.getElementById('btn-launch-host');
     const activeRoomsBox = document.getElementById('active-rooms-box');
     const lanUrl = document.getElementById('lan-url');
+    let initialized = false;
+    let initInFlight = false;
 
     async function init() {
+      if (initInFlight) return;
+      initInFlight = true;
       try {
         const [packs, net] = await Promise.all([api('/api/packs'), api('/api/network')]);
         packSelect.innerHTML = packs
           .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)} (${MODE_LABELS[p.mode] || p.mode} · ${p.questions.length})</option>`)
           .join('');
         lanUrl.textContent = `${net.baseUrl}/play`;
+        launchBtn.disabled = false;
+        launchBtn.textContent = 'Start New Room';
 
         if (net.activeRooms && net.activeRooms.length > 0) {
           activeRoomsBox.innerHTML = net.activeRooms
@@ -130,11 +136,32 @@
               </div>
             `)
             .join('');
+        } else {
+          activeRoomsBox.textContent = 'No active rooms yet. Start one from the Host Console to connect a stage screen.';
         }
+        initialized = true;
       } catch (err) {
+        lanUrl.textContent = 'Waiting for server…';
+        launchBtn.disabled = true;
+        launchBtn.textContent = 'Waiting for Server…';
         toast(err.message, 'error');
+      } finally {
+        initInFlight = false;
       }
     }
+
+    monitorServerStatus({
+      onOffline: () => {
+        if (!initialized) {
+          lanUrl.textContent = 'Waiting for server…';
+          launchBtn.disabled = true;
+          launchBtn.textContent = 'Waiting for Server…';
+        }
+      },
+      onReady: () => {
+        if (!initialized) init();
+      },
+    });
 
     launchBtn.addEventListener('click', async () => {
       launchBtn.disabled = true;

@@ -586,6 +586,178 @@
   margin-bottom: 4px;
 }
 
+/* Server wake-up / Render status banner */
+.server-status-banner {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  width: 100%;
+  padding: 9px 16px;
+  border-bottom: 1.5px solid #694222;
+  background: #2f2114;
+  color: #f6d5a9;
+  font-size: 0.85rem;
+  animation: slideDown 180ms ease;
+}
+
+.server-status-banner.is-online {
+  background: var(--green-soft);
+  border-bottom-color: var(--green);
+  color: #9be4bf;
+}
+
+.server-status-banner.is-offline {
+  background: #332116;
+  border-bottom-color: var(--amber);
+  color: #f6d5a9;
+}
+
+.server-status-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.server-status-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.server-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--amber);
+  flex-shrink: 0;
+  animation: pulseDot 1.05s infinite;
+}
+
+.server-status-banner.is-online .server-status-dot {
+  background: var(--green);
+  animation: none;
+}
+
+.server-status-msg {
+  font-weight: 600;
+}
+
+.server-status-meta {
+  font-size: 0.74rem;
+  opacity: 0.82;
+}
+
+.server-status-retry {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  border-color: rgba(246, 213, 169, 0.35);
+  color: #f6d5a9;
+}
+
+/* Host Lobby Launch Card */
+.host-lobby-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 18px;
+}
+
+.host-lobby-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-lobby-header h2 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--text-0);
+}
+
+.host-start-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.host-start-step {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+.host-start-step strong {
+  color: var(--text-0);
+}
+
+.host-start-num {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.host-start-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+/* Player ended & podium cards */
+.ended-card {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 20px;
+}
+
+.ended-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.podium-phone-banner {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-soft);
+  border: 1.5px solid var(--gold);
+  text-align: center;
+}
+
+.podium-phone-banner strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--gold-bright);
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn {
   from { opacity: 0; transform: scale(0.97) translateY(4px); }
@@ -603,4 +775,5 @@
   .hero-copy { justify-self: start; }
   .role-grid { grid-template-columns: 1fr; }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .host-start-steps { grid-template-columns: 1fr; }
 }
