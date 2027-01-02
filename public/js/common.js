@@ -228,6 +228,21 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
   let hideTimer = null;
   let graceTimer = null;
   let isReadyNotified = true;
+  let hasConnectedOnce = false;
+
+  function getOfflineMessage(manual = false) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return 'You appear to be offline — waiting for your internet connection…';
+    }
+    if (hasConnectedOnce) {
+      return manual
+        ? 'Still trying to reconnect to the server…'
+        : 'Connection lost — reconnecting to server…';
+    }
+    return manual
+      ? 'Still waiting for Render server to respond…'
+      : 'Render server isn’t up yet — waiting for it to spin up…';
+  }
 
   function ensureBanner() {
     if (banner) return;
@@ -287,7 +302,7 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
     retryBtn.classList.remove('hidden');
     if (nextStatus === 'offline') {
       banner.classList.add('is-offline');
-      msgEl.textContent = message || 'Render server isn’t up yet — waiting for it to spin up…';
+      msgEl.textContent = message || getOfflineMessage(false);
     } else {
       banner.classList.add('is-checking');
       msgEl.textContent = message || 'Waking up server — Render may take up to a minute…';
@@ -296,6 +311,18 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
     if (!elapsedTimer) {
       elapsedTimer = setInterval(updateElapsed, 1000);
     }
+  }
+
+  function markOffline(message = getOfflineMessage(false)) {
+    clearTimeout(graceTimer);
+    graceTimer = null;
+    const firstDrop = isReadyNotified;
+    isReadyNotified = false;
+    showState('offline', message);
+    if (firstDrop && typeof onOffline === 'function') {
+      onOffline();
+    }
+    schedulePoll();
   }
 
   function schedulePoll() {
@@ -326,30 +353,19 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
       pollTimer = null;
 
       const cameBack = !isReadyNotified || wasVisible;
+      const reconnected = hasConnectedOnce;
+      hasConnectedOnce = true;
       isReadyNotified = true;
       status = 'online';
 
       if (wasVisible) {
-        showState('online', 'Server is back online!');
+        showState('online', reconnected ? 'Back online!' : 'Server is back online!');
       }
       if (cameBack && typeof onReady === 'function') {
         onReady();
       }
     } catch (_err) {
-      clearTimeout(graceTimer);
-      graceTimer = null;
-      const firstDrop = isReadyNotified;
-      isReadyNotified = false;
-      showState(
-        'offline',
-        manual
-          ? 'Still waiting for Render server to respond…'
-          : 'Render server isn’t up yet — waiting for it to spin up…'
-      );
-      if (firstDrop && typeof onOffline === 'function') {
-        onOffline();
-      }
-      schedulePoll();
+      markOffline(getOfflineMessage(manual));
     } finally {
       clearTimeout(abortTimer);
       inFlight = false;
@@ -357,16 +373,34 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
     }
   }
 
+  function handleBrowserOffline() {
+    markOffline(getOfflineMessage(false));
+  }
+
+  function handleBrowserOnline() {
+    checkHealth();
+  }
+
   // Show the banner only if the initial health check takes longer than GRACE_MS
   graceTimer = setTimeout(() => {
     if (status !== 'online') {
       isReadyNotified = false;
-      showState('checking', 'Waking up server — Render may take up to a minute…');
+      showState(
+        'checking',
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'You appear to be offline — waiting for your internet connection…'
+          : 'Waking up server — Render may take up to a minute…'
+      );
       if (typeof onOffline === 'function') onOffline();
     }
   }, GRACE_MS);
 
   checkHealth();
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('offline', handleBrowserOffline);
+    window.addEventListener('online', handleBrowserOnline);
+  }
 
   if (socket) {
     socket.on('connect_error', () => {
@@ -378,6 +412,7 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
       if (!pollTimer) checkHealth();
     });
     socket.on('connect', () => {
+      hasConnectedOnce = true;
       if (wasVisible) checkHealth();
     });
   }
@@ -390,6 +425,10 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
       clearTimeout(pollTimer);
       clearTimeout(hideTimer);
       clearInterval(elapsedTimer);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('offline', handleBrowserOffline);
+        window.removeEventListener('online', handleBrowserOnline);
+      }
     },
   };
 }

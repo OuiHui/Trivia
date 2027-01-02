@@ -179,7 +179,8 @@
 }
 
 .buzzer-btn.other-won,
-.buzzer-btn.locked-out {
+.buzzer-btn.locked-out,
+.buzzer-btn.offline {
   background: #1c1a16;
   color: #7d7568;
   box-shadow: 0 4px 0 #080706;

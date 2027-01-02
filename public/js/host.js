@@ -13,6 +13,7 @@ let hostPreviewPlayer = null;
 let lastPreviewMediaKey = '';
 let bootstrapped = false;
 let bootstrapping = false;
+let hostAttached = false;
 let roomEnded = false;
 
 const hostQueueContainer = document.getElementById('host-queue-container');
@@ -62,6 +63,7 @@ async function bootstrap() {
 function attachHost() {
   socket.emit('host:attach', { roomCode, hostToken }, (res) => {
     if (!res?.ok) {
+      hostAttached = false;
       toast(res?.error || 'Could not attach to room. Creating a new one…', 'error');
       sessionStorage.removeItem(`hostToken:${roomCode}`);
       roomCode = '';
@@ -69,6 +71,7 @@ function attachHost() {
       bootstrap();
       return;
     }
+    hostAttached = true;
     hostToken = res.hostToken;
     sessionStorage.setItem(`hostToken:${roomCode}`, hostToken);
     state = res.state;
@@ -79,6 +82,16 @@ function attachHost() {
     render();
   });
 }
+
+socket.on('connect', () => {
+  if (bootstrapped && roomCode && !roomEnded && !hostAttached) {
+    attachHost();
+  }
+});
+
+socket.on('disconnect', () => {
+  hostAttached = false;
+});
 
 async function loadQr(code) {
   try {
@@ -897,7 +910,7 @@ monitorServerStatus({
   onReady: () => {
     if (!bootstrapped && !roomEnded) {
       bootstrap();
-    } else if (roomCode && !roomEnded && socket.connected && !state) {
+    } else if (roomCode && !roomEnded && socket.connected && !hostAttached) {
       attachHost();
     }
   },

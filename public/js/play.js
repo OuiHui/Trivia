@@ -299,11 +299,14 @@ socket.on('connect', () => {
     inputRoom.value = saved.roomCode;
     inputName.value = saved.name || '';
     joinRoom({ auto: true });
+  } else if (state) {
+    render();
   }
 });
 
 socket.on('disconnect', () => {
   document.getElementById('live-conn-dot')?.classList.remove('live');
+  if (state) render();
 });
 
 socket.on('state', (nextState) => {
@@ -331,6 +334,7 @@ monitorServerStatus({
       btnJoin.disabled = true;
       btnJoin.textContent = 'Waiting for server…';
     }
+    if (state) render();
   },
   onReady: () => {
     serverOnline = true;
@@ -341,12 +345,13 @@ monitorServerStatus({
     if (!joinScreen.classList.contains('hidden') && inputRoom.value.trim().length === 4) {
       previewRoomTeams(inputRoom.value);
     }
+    if (state) render();
   },
 });
 
 // Buzz button click + spacebar support
 function fireBuzz() {
-  if (!state || !myPlayerId) return;
+  if (!state || !myPlayerId || !socket.connected || !serverOnline) return;
   sfx.unlock();
   socket.emit('player:buzz', {}, (res) => {
     if (res?.ok) {
@@ -530,6 +535,10 @@ function render() {
       : `<div class="muted text-sm">No categories available.</div>`;
     playerCategoryGrid.querySelectorAll('[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!socket.connected || !serverOnline) {
+          toast('Reconnecting to server…', 'error', 1500);
+          return;
+        }
         socket.emit('player:selectCategory', { category: btn.dataset.cat }, (res) => {
           if (res?.ok) {
             if (navigator.vibrate) navigator.vibrate(20);
@@ -586,11 +595,21 @@ function render() {
   const isLockedOut = isTeamLockedOut || isPlayerLockedOut;
   const buzz = state.activeBuzz;
 
+  const isOffline = !socket.connected || !serverOnline;
   buzzerWrap.classList.remove('armed');
   buzzerBtn.className = 'buzzer-btn';
+  buzzerBtn.disabled = false;
 
   let stateKey = 'wait';
-  if (buzz && buzz.playerId === myPlayerId) {
+  if (isOffline) {
+    stateKey = 'offline';
+    buzzerBtn.classList.add('offline');
+    buzzerBtn.disabled = true;
+    buzzerIcon.textContent = 'OFFLINE';
+    buzzerLabel.textContent = 'WAIT';
+    buzzerSub.textContent = navigator.onLine === false ? 'No internet connection' : 'Reconnecting…';
+    buzzerCaption.textContent = 'Your buzzer is paused until you reconnect.';
+  } else if (buzz && buzz.playerId === myPlayerId) {
     stateKey = 'won';
     buzzerBtn.classList.add('won');
     buzzerIcon.textContent = 'LOCKED IN';
