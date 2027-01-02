@@ -226,3 +226,100 @@
 @media (max-width: 1180px) {
   .host-grid { grid-template-columns: 1fr; }
 }
+
+/* Easier live hosting layout helpers */
+.panel-collapsible > summary.panel-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  user-select: none;
+}
+.panel-collapsible > summary.panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.host-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+}
+
+.host-timer-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.host-timer-readout {
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: var(--text-0);
+  min-width: 44px;
+  text-align: right;
+}
+
+.btn-lock-active {
+  background: var(--gold-soft);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+.host-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.host-cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-strong);
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-0);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.host-cat-card:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  background: var(--surface-hover);
+}
+
+.host-cat-card.top-voted {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan);
+}
+
+.host-cat-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.host-cat-voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.host-voter-pill {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border-left: 3px solid var(--voter-color, var(--cyan));
+  color: var(--text-1);
+}

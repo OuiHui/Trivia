@@ -206,6 +206,38 @@ function renderLobby() {
   `;
 }
 
+function renderCategories() {
+  destroyMedia();
+  const cats = state.categories || [];
+  const maxVotes = Math.max(0, ...cats.map((c) => c.votes || 0));
+  stageMain.innerHTML = `
+    <div class="col" style="gap:20px;max-width:1280px;width:100%;margin:0 auto;">
+      <div style="text-align:center;" class="col">
+        <div class="stage-pack-tag" style="margin:0 auto;">Vote on Your Phone</div>
+        <h1 style="font-size:clamp(2.2rem,4.5vw,3.6rem);font-weight:800;margin-top:8px;color:#f3eee4;">Choose a Category</h1>
+      </div>
+      <div class="stage-cat-grid">
+        ${cats
+          .map(
+            (c) => `
+              <div class="stage-cat-card ${maxVotes > 0 && c.votes === maxVotes && c.remaining > 0 ? 'leading' : ''} ${c.remaining === 0 ? 'done' : ''}">
+                <div class="row-between" style="gap:8px;">
+                  <div class="stage-cat-title">${escapeHtml(c.category)}</div>
+                  <span class="badge ${c.votes > 0 ? 'badge-gold' : ''}" style="font-size:0.86rem;padding:4px 10px;">${c.votes}</span>
+                </div>
+                <div class="text-sm" style="color:var(--stage-muted);">${c.remaining > 0 ? `${c.remaining} of ${c.total} clues left` : 'Completed'}</div>
+                <div class="stage-cat-bar">
+                  <div class="stage-cat-bar-fill" style="width:${maxVotes > 0 ? Math.round((c.votes / maxVotes) * 100) : 0}%;"></div>
+                </div>
+              </div>
+            `
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderBoard() {
   destroyMedia();
   const board = state.board || [];
@@ -458,6 +490,9 @@ function render() {
   if (state.phase === 'lobby') {
     currentRenderPhaseKey = 'lobby';
     renderLobby();
+  } else if (state.phase === 'categories') {
+    currentRenderPhaseKey = 'categories';
+    renderCategories();
   } else if (state.phase === 'board') {
     currentRenderPhaseKey = 'board';
     renderBoard();

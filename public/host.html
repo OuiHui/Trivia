@@ -46,17 +46,19 @@
         </div>
       </section>
 
-      <section class="panel col" style="gap:10px;">
-        <div class="panel-header" style="margin-bottom:0;">
-          <div class="panel-title">Active Pack</div>
+      <details class="panel panel-collapsible">
+        <summary class="panel-summary">
+          <span class="panel-title">Active Pack</span>
           <span class="badge" id="host-mode-badge">—</span>
+        </summary>
+        <div class="col" style="gap:10px;margin-top:10px;">
+          <select id="host-pack-select" class="select"></select>
+          <div class="row" style="gap:6px;">
+            <button id="btn-load-pack-keep" class="btn btn-sm btn-outline" style="flex:1;">Switch (Keep)</button>
+            <button id="btn-load-pack-reset" class="btn btn-sm btn-ghost" style="flex:1;">Switch &amp; Zero</button>
+          </div>
         </div>
-        <select id="host-pack-select" class="select"></select>
-        <div class="row" style="gap:6px;">
-          <button id="btn-load-pack-keep" class="btn btn-sm btn-outline" style="flex:1;">Switch (Keep)</button>
-          <button id="btn-load-pack-reset" class="btn btn-sm btn-ghost" style="flex:1;">Switch &amp; Zero</button>
-        </div>
-      </section>
+      </details>
 
       <section class="panel col" style="gap:10px;">
         <div class="panel-header" style="margin-bottom:0;">
@@ -65,6 +67,7 @@
         </div>
         <div class="row-wrap" style="gap:6px;">
           <button id="btn-phase-lobby" class="btn btn-sm btn-outline">Lobby / QR</button>
+          <button id="btn-phase-categories" class="btn btn-sm btn-cyan">Categories</button>
           <button id="btn-phase-board" class="btn btn-sm btn-outline hidden">Board</button>
           <button id="btn-phase-podium" class="btn btn-sm btn-violet">Podium</button>
         </div>
@@ -89,19 +92,20 @@
           </div>
         </div>
 
-        <div class="row-between" style="flex-wrap:wrap;padding:11px 13px;border-radius:6px;background:var(--surface-inset);border:1px solid var(--border);gap:10px;">
-          <div class="row-wrap" style="gap:8px;">
-            <button id="btn-arm-toggle" class="btn btn-green">Open Buzzers (Space)</button>
+        <div class="host-action-bar">
+          <div class="row-wrap" style="gap:8px;align-items:center;">
+            <button id="btn-arm-toggle" class="btn btn-green btn-lg">Open Buzzers (Space)</button>
             <button id="btn-reset-buzzers" class="btn btn-sm btn-outline">Clear Lockouts</button>
-            <button id="btn-dead-q" class="btn btn-sm btn-ghost">Skip / Dead</button>
+            <button id="btn-dead-q" class="btn btn-sm btn-ghost">Skip</button>
           </div>
-          <div class="row" style="gap:6px;">
-            <span id="host-timer-display" class="mono" style="font-weight:700;font-size:1.1rem;color:var(--text-0);min-width:40px;text-align:right;">12s</span>
-            <input id="host-timer-input" type="number" min="3" max="180" value="12" class="input mono" style="width:62px;padding:5px 7px;text-align:center;" />
-            <button id="btn-timer-start" class="btn btn-sm btn-cyan">Start</button>
+          <div class="host-timer-cluster">
+            <span id="host-timer-display" class="mono host-timer-readout">12s</span>
+            <input id="host-timer-input" type="number" min="3" max="180" value="12" class="input mono" style="width:60px;padding:5px 7px;text-align:center;" aria-label="Timer seconds" />
+            <button id="btn-timer-start" class="btn btn-sm btn-cyan" title="Starts countdown and automatically opens buzzers">Start Timer</button>
             <button id="btn-timer-pause" class="btn btn-sm btn-outline">Pause</button>
             <button id="btn-timer-reset" class="btn btn-sm btn-ghost">Reset</button>
           </div>
+          <div class="text-xs muted" style="width:100%;margin-top:-2px;">Tip: Starting the timer automatically opens buzzers for players.</div>
         </div>
 
         <div id="host-main-card" class="host-question-box">
@@ -131,45 +135,56 @@
         </div>
       </section>
 
-      <section class="panel col" style="gap:10px;">
-        <div class="panel-title">Game Rules &amp; Display</div>
-        <div class="grid-3">
-          <div class="field">
-            <label for="opt-lockout">Wrong-answer lockout</label>
-            <select id="opt-lockout" class="select">
-              <option value="team">Lock whole team</option>
-              <option value="player">Lock only that player</option>
-            </select>
+      <details class="panel panel-collapsible">
+        <summary class="panel-summary">
+          <span class="panel-title">Game Rules &amp; Display</span>
+          <span class="text-xs muted">Expand</span>
+        </summary>
+        <div class="col" style="gap:10px;margin-top:12px;">
+          <div class="grid-3">
+            <div class="field">
+              <label for="opt-lockout">Wrong-answer lockout</label>
+              <select id="opt-lockout" class="select">
+                <option value="team">Lock whole team</option>
+                <option value="player">Lock only that player</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="opt-neg">Default wrong penalty</label>
+              <input id="opt-neg" type="number" class="input mono" value="0" step="5" />
+            </div>
+            <div class="field">
+              <label for="opt-power">Quiz Bowl power pts</label>
+              <input id="opt-power" type="number" class="input mono" value="15" step="5" />
+            </div>
           </div>
-          <div class="field">
-            <label for="opt-neg">Default wrong penalty</label>
-            <input id="opt-neg" type="number" class="input mono" value="0" step="5" />
-          </div>
-          <div class="field">
-            <label for="opt-power">Quiz Bowl power pts</label>
-            <input id="opt-power" type="number" class="input mono" value="15" step="5" />
+          <div class="row-wrap" style="gap:18px;margin-top:4px;">
+            <label class="row text-sm" style="cursor:pointer;">
+              <input type="checkbox" id="opt-teams-locked" /> Lock teams (prevent switching)
+            </label>
+            <label class="row text-sm" style="cursor:pointer;">
+              <input type="checkbox" id="opt-show-stage" checked /> Show prompt on stage
+            </label>
+            <label class="row text-sm" style="cursor:pointer;">
+              <input type="checkbox" id="opt-show-phones" /> Show prompt on phones
+            </label>
+            <label class="row text-sm" style="cursor:pointer;">
+              <input type="checkbox" id="opt-sfx" checked /> Sound effects
+            </label>
           </div>
         </div>
-        <div class="row-wrap" style="gap:18px;margin-top:4px;">
-          <label class="row text-sm" style="cursor:pointer;">
-            <input type="checkbox" id="opt-show-stage" checked /> Show prompt on stage
-          </label>
-          <label class="row text-sm" style="cursor:pointer;">
-            <input type="checkbox" id="opt-show-phones" /> Show prompt on phones
-          </label>
-          <label class="row text-sm" style="cursor:pointer;">
-            <input type="checkbox" id="opt-sfx" checked /> Sound effects
-          </label>
-        </div>
-      </section>
+      </details>
     </section>
 
     <!-- RIGHT COLUMN: Teams & Scores + Live Event Feed -->
     <aside class="host-col">
       <section class="panel col" style="gap:10px;">
-        <div class="panel-header" style="margin-bottom:0;">
+        <div class="panel-header" style="margin-bottom:0;gap:8px;flex-wrap:wrap;">
           <div class="panel-title">Teams &amp; Scores</div>
-          <button id="btn-reset-scores" class="btn btn-sm btn-ghost text-xs">Zero All</button>
+          <div class="row" style="gap:6px;">
+            <button id="btn-toggle-team-lock" class="btn btn-sm btn-outline" title="Prevent players from switching teams">Lock Teams</button>
+            <button id="btn-reset-scores" class="btn btn-sm btn-ghost text-xs">Zero All</button>
+          </div>
         </div>
         <form id="add-team-form" class="row" style="gap:6px;">
           <input id="input-add-team" class="input" maxlength="32" placeholder="Add team name" style="padding:7px 10px;font-size:0.86rem;" />
@@ -179,20 +194,26 @@
         <div id="host-unassigned" class="col hidden" style="gap:6px;padding-top:8px;border-top:1px solid var(--border);"></div>
       </section>
 
-      <section class="panel col" style="gap:8px;">
-        <div class="panel-title">Activity Log</div>
-        <div id="host-events" class="event-feed"></div>
-      </section>
+      <details class="panel panel-collapsible" open>
+        <summary class="panel-summary">
+          <span class="panel-title">Activity Log</span>
+          <span class="text-xs muted">Live</span>
+        </summary>
+        <div id="host-events" class="event-feed" style="margin-top:8px;"></div>
+      </details>
 
-      <section class="panel col" style="gap:6px;">
-        <div class="panel-title">Shortcuts</div>
-        <div class="text-xs muted" style="line-height:1.85;">
+      <details class="panel panel-collapsible">
+        <summary class="panel-summary">
+          <span class="panel-title">Keyboard Shortcuts</span>
+          <span class="text-xs muted">Keys</span>
+        </summary>
+        <div class="text-xs muted" style="line-height:1.95;margin-top:8px;">
           <span class="badge mono">Space</span> Open / lock buzzers<br />
           <span class="badge mono">C</span> Correct &nbsp; <span class="badge mono">P</span> Power (QB)<br />
           <span class="badge mono">W</span> Wrong &nbsp; <span class="badge mono">R</span> Reveal answer<br />
           <span class="badge mono">N</span> Next question &nbsp; <span class="badge mono">L</span> Next clue
         </div>
-      </section>
+      </details>
     </aside>
   </main>
 

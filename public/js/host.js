@@ -184,6 +184,7 @@ document.getElementById('btn-load-pack-reset').addEventListener('click', () => {
 
 // Phase buttons
 document.getElementById('btn-phase-lobby').addEventListener('click', () => socket.emit('host:setPhase', { phase: 'lobby' }));
+document.getElementById('btn-phase-categories').addEventListener('click', () => socket.emit('host:setPhase', { phase: 'categories' }));
 document.getElementById('btn-phase-board').addEventListener('click', () => socket.emit('host:setPhase', { phase: 'board' }));
 document.getElementById('btn-phase-podium').addEventListener('click', () => socket.emit('host:setPhase', { phase: 'podium' }));
 
@@ -259,6 +260,15 @@ document.getElementById('opt-show-phones').addEventListener('change', (e) => {
 document.getElementById('opt-sfx').addEventListener('change', (e) => {
   sfx.setEnabled(e.target.checked);
   socket.emit('host:updateSettings', { soundEffects: e.target.checked });
+});
+document.getElementById('opt-teams-locked').addEventListener('change', (e) => {
+  socket.emit('host:updateSettings', { teamsLocked: e.target.checked });
+});
+document.getElementById('btn-toggle-team-lock').addEventListener('click', () => {
+  const next = !state?.settings?.teamsLocked;
+  socket.emit('host:updateSettings', { teamsLocked: next }, () => {
+    toast(next ? 'Teams locked — players cannot switch' : 'Teams unlocked', next ? 'gold' : 'info');
+  });
 });
 
 // Add team
@@ -437,6 +447,69 @@ function renderMainCard() {
     return;
   }
 
+  if (state.phase === 'categories') {
+    const cats = state.categories || [];
+    const maxVotes = Math.max(0, ...cats.map((c) => c.votes || 0));
+    const topCats = maxVotes > 0 ? cats.filter((c) => c.votes === maxVotes && c.remaining > 0) : [];
+    const totalVotes = cats.reduce((sum, c) => sum + (c.votes || 0), 0);
+    hostMainCard.innerHTML = `
+      <div class="host-lobby-card" style="padding:12px 6px;">
+        <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <div class="row-wrap" style="gap:6px;margin-bottom:4px;">
+              <span class="badge badge-cyan">Players Choosing</span>
+              <span class="badge">${totalVotes} vote${totalVotes === 1 ? '' : 's'}</span>
+            </div>
+            <h2 style="font-size:1.35rem;font-weight:800;">Category Selection</h2>
+            <p class="muted text-sm mt-1">Players can tap a category on their phone. Click any category below to launch its next question.</p>
+          </div>
+          <div class="row-wrap" style="gap:6px;">
+            ${topCats.length ? `<button id="btn-pick-top-cat" class="btn btn-sm btn-gold">Play “${escapeHtml(topCats[0].category)}” (${topCats[0].votes})</button>` : ''}
+            <button id="btn-clear-cat-votes" class="btn btn-sm btn-outline" ${totalVotes === 0 ? 'disabled' : ''}>Clear Votes</button>
+            <button id="btn-cat-back-lobby" class="btn btn-sm btn-ghost">Lobby</button>
+          </div>
+        </div>
+        ${cats.length
+          ? `<div class="host-cat-grid">
+              ${cats
+                .map(
+                  (c) => `
+                    <button type="button" class="host-cat-card ${maxVotes > 0 && c.votes === maxVotes && c.remaining > 0 ? 'top-voted' : ''}" data-pick-cat="${escapeHtml(c.category)}" ${c.remaining === 0 ? 'disabled' : ''}>
+                      <div class="row-between" style="gap:6px;">
+                        <strong style="font-size:0.98rem;">${escapeHtml(c.category)}</strong>
+                        <span class="badge ${c.votes > 0 ? 'badge-cyan' : ''}">${c.votes} vote${c.votes === 1 ? '' : 's'}</span>
+                      </div>
+                      <div class="text-xs muted">${c.remaining}/${c.total} left · ${c.minPoints === c.maxPoints ? `${c.minPoints} pts` : `${c.minPoints}–${c.maxPoints} pts`}</div>
+                      ${c.voters.length
+                        ? `<div class="host-cat-voters">
+                            ${c.voters.map((v) => `<span class="host-voter-pill" style="--voter-color:${escapeHtml(v.teamColor)};">${escapeHtml(v.playerName)}</span>`).join('')}
+                          </div>`
+                        : `<div class="text-xs muted" style="opacity:0.7;">${c.remaining === 0 ? 'Completed' : 'No votes yet'}</div>`}
+                    </button>
+                  `
+                )
+                .join('')}
+            </div>`
+          : `<div class="muted text-sm" style="text-align:center;padding:20px 0;">No categories in this pack yet.</div>`}
+      </div>
+    `;
+    document.getElementById('btn-pick-top-cat')?.addEventListener('click', () => {
+      if (topCats[0]) socket.emit('host:pickCategory', { category: topCats[0].category, autoArm: false });
+    });
+    document.getElementById('btn-clear-cat-votes')?.addEventListener('click', () => {
+      socket.emit('host:clearCategoryVotes');
+    });
+    document.getElementById('btn-cat-back-lobby')?.addEventListener('click', () => {
+      socket.emit('host:setPhase', { phase: 'lobby' });
+    });
+    hostMainCard.querySelectorAll('[data-pick-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        socket.emit('host:pickCategory', { category: btn.dataset.pickCat, autoArm: false });
+      });
+    });
+    return;
+  }
+
   if (state.phase === 'board') {
     const board = state.board || [];
     hostMainCard.innerHTML = `
@@ -537,12 +610,17 @@ function renderMainCard() {
             <button id="btn-lobby-start" class="btn btn-gold btn-lg" ${qCount === 0 ? 'disabled' : ''}>
               ${isJeopardy ? 'Show Board & Start' : 'Start Game (Question 1)'}
             </button>
+            <button id="btn-lobby-categories" class="btn btn-cyan" ${qCount === 0 ? 'disabled' : ''}>Let Players Pick Category</button>
             <a href="/stage?room=${encodeURIComponent(state.code)}" target="_blank" class="btn btn-violet">Open Stage Screen</a>
           </div>
           <span class="text-xs muted">Or press <span class="badge mono">N</span> to start</span>
         </div>
       </div>
     `;
+    document.getElementById('btn-lobby-categories')?.addEventListener('click', () => {
+      sfx.unlock();
+      socket.emit('host:setPhase', { phase: 'categories' });
+    });
     document.getElementById('btn-lobby-start')?.addEventListener('click', () => {
       sfx.unlock();
       if (isJeopardy) {
@@ -793,6 +871,14 @@ function render() {
   document.getElementById('opt-show-stage').checked = state.settings.showPromptOnStage !== false;
   document.getElementById('opt-show-phones').checked = Boolean(state.settings.showPromptOnPhones);
   document.getElementById('opt-sfx').checked = state.settings.soundEffects !== false;
+  const teamsLocked = Boolean(state.settings.teamsLocked);
+  document.getElementById('opt-teams-locked').checked = teamsLocked;
+  const lockBtn = document.getElementById('btn-toggle-team-lock');
+  if (lockBtn) {
+    lockBtn.textContent = teamsLocked ? 'Teams Locked' : 'Lock Teams';
+    lockBtn.classList.toggle('btn-lock-active', teamsLocked);
+    lockBtn.classList.toggle('btn-outline', !teamsLocked);
+  }
   sfx.setEnabled(state.settings.soundEffects !== false);
 
   renderQueueOrBoard();

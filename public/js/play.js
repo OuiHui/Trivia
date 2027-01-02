@@ -35,6 +35,11 @@ const joinError = document.getElementById('join-error');
 const btnJoin = document.getElementById('btn-join');
 
 const buzzerWrap = document.getElementById('buzzer-wrap');
+const buzzerStage = document.getElementById('buzzer-stage');
+const categoryPickerCard = document.getElementById('category-picker-card');
+const categoryPickerSub = document.getElementById('category-picker-sub');
+const playerCategoryGrid = document.getElementById('player-category-grid');
+const btnOpenTeamModal = document.getElementById('btn-open-team-modal');
 const buzzerBtn = document.getElementById('buzzer-btn');
 const buzzerIcon = document.getElementById('buzzer-icon');
 const buzzerLabel = document.getElementById('buzzer-label');
@@ -370,8 +375,12 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Switch Team Modal
-document.getElementById('btn-open-team-modal').addEventListener('click', () => {
+btnOpenTeamModal.addEventListener('click', () => {
   if (!state) return;
+  if (state.settings?.teamsLocked) {
+    toast('Teams are locked by the host.', 'gold', 2200);
+    return;
+  }
   renderModalTeams();
   teamModal.classList.remove('hidden');
 });
@@ -395,6 +404,8 @@ function renderModalTeams() {
         if (res?.ok) {
           toast('Switched team!', 'success');
           teamModal.classList.add('hidden');
+        } else {
+          toast(res?.error || 'Could not switch team.', 'error');
         }
       });
     });
@@ -410,6 +421,8 @@ document.getElementById('btn-modal-create-team').addEventListener('click', () =>
       document.getElementById('modal-new-team').value = '';
       toast(`Joined ${name}!`, 'success');
       teamModal.classList.add('hidden');
+    } else {
+      toast(res?.error || 'Could not create team.', 'error');
     }
   });
 });
@@ -460,9 +473,20 @@ function render() {
   document.getElementById('banner-player-name').textContent = `Playing as ${player?.name || saved.name || 'Guest'}`;
 
   const q = state.currentQuestion;
+  const teamsLocked = Boolean(state.settings?.teamsLocked);
+  btnOpenTeamModal.disabled = teamsLocked;
+  btnOpenTeamModal.textContent = teamsLocked ? 'Teams Locked' : 'Switch Team';
+  btnOpenTeamModal.classList.toggle('btn-locked-pill', teamsLocked);
+  if (teamsLocked && !teamModal.classList.contains('hidden')) {
+    teamModal.classList.add('hidden');
+    toast('Teams were locked by the host.', 'gold', 2400);
+  }
+
   const stripCat = document.getElementById('strip-category');
   if (state.phase === 'lobby') {
     stripCat.textContent = `Lobby · ${state.packMeta?.title || 'Ready'}`;
+  } else if (state.phase === 'categories') {
+    stripCat.textContent = 'Choose a Category';
   } else if (state.phase === 'board') {
     stripCat.textContent = 'Pick a Board Clue';
   } else if (state.phase === 'podium') {
@@ -471,6 +495,51 @@ function render() {
     stripCat.textContent = `Bonus · ${state.bonus?.teamName || ''}`;
   } else if (q) {
     stripCat.textContent = `${q.category} · ${q.points} pts`;
+  }
+
+  // Category selection screen vs buzzer screen
+  const showCategories = state.phase === 'categories';
+  categoryPickerCard.classList.toggle('hidden', !showCategories);
+  buzzerStage.classList.toggle('hidden', showCategories);
+  if (showCategories) {
+    const cats = state.categories || [];
+    let myVote = null;
+    for (const c of cats) {
+      if ((c.voters || []).some((v) => v.playerId === myPlayerId)) {
+        myVote = c.category;
+        break;
+      }
+    }
+    categoryPickerSub.textContent = myVote
+      ? `You picked “${myVote}”. Waiting for host to start the question…`
+      : 'Tap a category below to vote for the next question.';
+    playerCategoryGrid.innerHTML = cats.length
+      ? cats
+          .map(
+            (c) => `
+              <button type="button" class="player-cat-card ${myVote === c.category ? 'selected' : ''}" data-cat="${escapeHtml(c.category)}" ${c.remaining === 0 ? 'disabled' : ''}>
+                <div class="player-cat-name">${escapeHtml(c.category)}</div>
+                <div class="row-between" style="gap:4px;">
+                  <span class="text-xs muted">${c.remaining > 0 ? `${c.remaining} left` : 'Done'}</span>
+                  <span class="badge ${c.votes > 0 ? 'badge-cyan' : ''}" style="font-size:0.68rem;padding:1px 6px;">${c.votes} vote${c.votes === 1 ? '' : 's'}</span>
+                </div>
+              </button>
+            `
+          )
+          .join('')
+      : `<div class="muted text-sm">No categories available.</div>`;
+    playerCategoryGrid.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        socket.emit('player:selectCategory', { category: btn.dataset.cat }, (res) => {
+          if (res?.ok) {
+            if (navigator.vibrate) navigator.vibrate(20);
+            toast(`Picked ${btn.dataset.cat}`, 'success', 1600);
+          } else {
+            toast(res?.error || 'Could not pick category', 'error');
+          }
+        });
+      });
+    });
   }
 
   // Optional prompt on phone

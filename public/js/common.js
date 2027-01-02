@@ -312,7 +312,7 @@ export function monitorServerStatus({ socket = null, onReady = null, onOffline =
     const abortTimer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
 
     try {
-      const res = await fetch('/healthz', {
+      const res = await fetch('/api/status', {
         cache: 'no-store',
         signal: controller.signal,
       });

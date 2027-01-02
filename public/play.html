@@ -102,8 +102,18 @@
         <div id="phone-answer-text" style="font-family:var(--font-display);font-size:1.2rem;font-weight:700;"></div>
       </div>
 
+      <!-- CATEGORY PICKER SCREEN -->
+      <div id="category-picker-card" class="panel col hidden" style="gap:12px;">
+        <div class="col" style="gap:3px;">
+          <span class="badge badge-cyan" style="align-self:flex-start;">Category Vote</span>
+          <h2 style="font-size:1.35rem;font-weight:800;">Choose a Category</h2>
+          <p id="category-picker-sub" class="text-sm muted">Tap a category below to vote for the next question.</p>
+        </div>
+        <div id="player-category-grid" class="player-cat-grid"></div>
+      </div>
+
       <!-- PHYSICAL BUZZER -->
-      <div class="buzzer-stage">
+      <div id="buzzer-stage" class="buzzer-stage">
         <div id="buzzer-wrap" class="buzzer-wrap">
           <div class="buzzer-ring"></div>
           <button id="buzzer-btn" class="buzzer-btn waiting" type="button">

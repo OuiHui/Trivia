@@ -122,6 +122,7 @@ function emitSfx(room, name, payload = {}) {
 
 // Pretty page routes
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.get('/api/status', (_req, res) => res.json({ ok: true }));
 app.get('/host', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'host.html')));
 app.get('/stage', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'stage.html')));
 app.get('/play', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
@@ -410,6 +411,9 @@ io.on('connection', (socket) => {
   socket.on('player:switchTeam', ({ teamId, newTeamName, teamColor, teamEmoji }, cb) => {
     const room = boundRoomCode ? rooms.getRoom(boundRoomCode) : null;
     if (!room || !boundPlayerId) return cb?.({ ok: false, error: 'Not joined to a room.' });
+    if (room.settings.teamsLocked) {
+      return cb?.({ ok: false, error: 'Teams are locked by the host.' });
+    }
 
     let targetTeamId = teamId;
     if (newTeamName && String(newTeamName).trim()) {
@@ -420,6 +424,15 @@ io.on('connection', (socket) => {
     if (!updated) return cb?.({ ok: false, error: 'Team not found.' });
     emitRoomState(room);
     cb?.({ ok: true });
+  });
+
+  socket.on('player:selectCategory', ({ category }, cb) => {
+    const room = boundRoomCode ? rooms.getRoom(boundRoomCode) : null;
+    if (!room || !boundPlayerId) return cb?.({ ok: false, error: 'Not joined to a room.' });
+    const res = room.voteCategory(boundPlayerId, category);
+    if (!res.ok) return cb?.(res);
+    emitRoomState(room);
+    cb?.(res);
   });
 
   socket.on('player:leave', (_payload, cb) => {
@@ -467,7 +480,14 @@ io.on('connection', (socket) => {
   socket.on('host:updateSettings', (patch, cb) => {
     const room = requireHost(cb);
     if (!room) return;
+    const prevLocked = Boolean(room.settings.teamsLocked);
     room.settings = { ...room.settings, ...(patch || {}) };
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'teamsLocked') && Boolean(patch.teamsLocked) !== prevLocked) {
+      room.log(
+        patch.teamsLocked ? 'Teams locked — players cannot switch' : 'Teams unlocked — players can switch',
+        patch.teamsLocked ? 'warn' : 'info'
+      );
+    }
     emitRoomState(room);
     cb?.({ ok: true });
   });
@@ -475,12 +495,34 @@ io.on('connection', (socket) => {
   socket.on('host:setPhase', ({ phase }, cb) => {
     const room = requireHost(cb);
     if (!room) return;
-    const allowed = ['lobby', 'question', 'bonus', 'reveal', 'board', 'podium'];
+    const allowed = ['lobby', 'categories', 'question', 'bonus', 'reveal', 'board', 'podium'];
     if (allowed.includes(phase)) {
+      if (phase === 'categories' && room.phase !== 'categories') {
+        room.clearCategoryVotes();
+        room.log('Opened category selection for players', 'gold');
+      }
       room.phase = phase;
       if (phase === 'podium') emitSfx(room, 'fanfare');
       emitRoomState(room);
     }
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:pickCategory', ({ category, autoArm }, cb) => {
+    const room = requireHost(cb);
+    if (!room) return;
+    const q = room.pickCategoryQuestion(category, { autoArm: Boolean(autoArm) });
+    if (!q) return cb?.({ ok: false, error: 'No remaining questions in that category.' });
+    if (q.dailyDouble) emitSfx(room, 'dailyDouble');
+    emitRoomState(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:clearCategoryVotes', (_p, cb) => {
+    const room = requireHost(cb);
+    if (!room) return;
+    room.clearCategoryVotes();
+    emitRoomState(room);
     cb?.({ ok: true });
   });
 
@@ -605,8 +647,10 @@ io.on('connection', (socket) => {
   socket.on('host:timer', ({ action, seconds }, cb) => {
     const room = requireHost(cb);
     if (!room) return;
-    if (action === 'start') room.startTimer(seconds ?? null);
-    else if (action === 'pause') room.pauseTimer();
+    if (action === 'start') {
+      const res = room.startTimer(seconds ?? null, { autoArm: true });
+      if (res?.autoArmed) emitSfx(room, 'arm');
+    } else if (action === 'pause') room.pauseTimer();
     else if (action === 'reset') {
       room.setTimerDuration(seconds ?? room.timer.duration);
     }

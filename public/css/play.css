@@ -267,3 +267,54 @@
   border-left: 4px solid var(--team-color, var(--cyan));
   font-size: 0.88rem;
 }
+
+/* Player Category Picker */
+.player-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.player-cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 11px;
+  border-radius: var(--radius-sm);
+  background: #141310;
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-0);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 90ms ease, border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.player-cat-card:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.player-cat-card.selected {
+  border-color: var(--gold-bright);
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--gold-bright);
+}
+
+.player-cat-card:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.player-cat-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.25;
+}
+
+.btn-locked-pill {
+  opacity: 0.65;
+  cursor: not-allowed !important;
+  border-color: var(--gold-bright) !important;
+  color: var(--gold-bright) !important;
+}
